@@ -10,7 +10,7 @@ type FileId =
   | "debianGuide"
   | "minecraftSkill";
 
-type GroupId = "work" | "contact" | "oss";
+type GroupId = "work" | "contact" | "projects";
 
 type FileRecord = {
   id: FileId;
@@ -62,14 +62,14 @@ const groups: FileGroup[] = [
     ],
   },
   {
-    id: "oss",
-    name: "oss/",
+    id: "projects",
+    name: "projects/",
     meta: "2 items",
     children: [
       {
         id: "debianGuide",
         name: "debian-os-bootable-usb-guide.git",
-        path: "~/r39/oss/debian-os-bootable-usb-guide",
+        path: "~/r39/projects/debian-os-bootable-usb-guide",
         mode: "-rw",
         meta: "MIT",
         href: "https://github.com/rangan39/debian-os-bootable-usb-guide",
@@ -77,7 +77,7 @@ const groups: FileGroup[] = [
       {
         id: "minecraftSkill",
         name: "minecraft-server-skill.git",
-        path: "~/r39/oss/minecraft-server-skill",
+        path: "~/r39/projects/minecraft-server-skill",
         mode: "-rw",
         meta: "MIT",
         href: "https://github.com/rangan39/minecraft-server-skill",
@@ -156,13 +156,64 @@ function AboutDocument() {
     <>
       <p className="document-eyebrow">about.txt</p>
       <p className="document-lede">
-        I work at Radical Ventures, where I build AI products for the firm.
+        As an AI Engineer at{" "}
+        <a href="https://radical.vc" target="_blank" rel="noreferrer">
+          Radical Ventures
+        </a>
+        , I build internal tools and agentic systems that improve how the firm
+        operates, makes decisions, and supports founders.
       </p>
       <div className="document-copy">
         <p>
-          I&apos;m interested in ML systems engineering—model routing, agents,
-          and local AI. I co-authored RouterBench, an open benchmark for
-          multi-model routing.
+          I grew up in{" "}
+          <a
+            href="https://en.wikipedia.org/wiki/Brampton"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Brampton, ON
+          </a>
+          . Before Radical, I was a two-time founder and early engineer across
+          AI startups, working on model routing, transparency, and applied AI.
+          I built LLM routing systems at{" "}
+          <a href="https://withmartian.com/" target="_blank" rel="noreferrer">
+            Martian
+          </a>{" "}
+          (employee #3) where I co-authored{" "}
+          <a
+            href="https://scholar.google.ca/citations?view_op=view_citation&user=7PSm--MAAAAJ&citation_for_view=7PSm--MAAAAJ:u-x6o8ySG0sC"
+            target="_blank"
+            rel="noreferrer"
+          >
+            RouterBench
+          </a>{" "}
+          (450+ citations), and
+          led DeepView,{" "}
+          <a href="https://stratum.gs/" target="_blank" rel="noreferrer">
+            Stratum AI
+          </a>
+          &apos;s real-time geospatial intelligence platform.
+        </p>
+        <p>
+          Outside of work, I mentor builders through{" "}
+          <a href="https://makeuoft.ca/" target="_blank" rel="noreferrer">
+            MakeUofT
+          </a>
+          ,{" "}
+          <a href="https://uofthacks.com/" target="_blank" rel="noreferrer">
+            UofTHacks
+          </a>
+          ,{" "}
+          <a
+            href="https://www.ieeetoronto.ca/students/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            IEEE Student Branches
+          </a>{" "}
+          and other early technical communities. I care most about building
+          practical AI systems, keeping them secure, and supporting ambitious
+          founders.
         </p>
       </div>
     </>
@@ -193,6 +244,7 @@ function LinkedInDocument() {
 }
 
 type CopyStatus = "idle" | "copied" | "error";
+type EmailType = "personal" | "work";
 
 function copyButtonLabel(status: CopyStatus, idleLabel: string) {
   if (status === "copied") return "copied";
@@ -201,48 +253,80 @@ function copyButtonLabel(status: CopyStatus, idleLabel: string) {
 }
 
 function EmailDocument({
-  status,
+  statuses,
   copyAddress,
 }: {
-  status: CopyStatus;
-  copyAddress: () => Promise<void>;
+  statuses: Record<EmailType, CopyStatus>;
+  copyAddress: (type: EmailType, address: string) => Promise<void>;
 }) {
+  const contacts: { type: EmailType; label: string; address: string }[] = [
+    {
+      type: "personal",
+      label: "personal",
+      address: "gaurav.ranganath@gmail.com",
+    },
+    { type: "work", label: "work", address: "gaurav@radical.vc" },
+  ];
+
   return (
     <>
       <p className="document-eyebrow">contact / email</p>
-      <h2>Email</h2>
-      <p className="document-lede">rangan39@outlook.com</p>
-      <div className="document-copy">
-        <p>For projects, research, or a useful conversation.</p>
+      <h2>Contact</h2>
+      <p className="document-lede">Choose the right inbox.</p>
+      <div className="email-options">
+        {contacts.map(({ type, label, address }, index) => (
+          <section className="email-option" key={type}>
+            <div className="email-option-heading">
+              <span className="email-option-label">{label}</span>
+              <span className="email-option-index" aria-hidden="true">
+                0{index + 1}
+              </span>
+            </div>
+            <a className="email-address" href={`mailto:${address}`}>
+              {address}
+            </a>
+            <button
+              type="button"
+              className="email-copy"
+              onClick={() => copyAddress(type, address)}
+            >
+              <span>{copyButtonLabel(statuses[type], "copy address")}</span>
+              <span aria-hidden="true">
+                {statuses[type] === "copied"
+                  ? "✓"
+                  : statuses[type] === "error"
+                    ? "!"
+                    : "＋"}
+              </span>
+            </button>
+            <span className="sr-only" aria-live="polite">
+              {statuses[type] === "copied"
+                ? `${label} email address copied to clipboard.`
+                : statuses[type] === "error"
+                  ? `Couldn't copy the ${label} email address automatically. Please select and copy it manually.`
+                  : ""}
+            </span>
+          </section>
+        ))}
       </div>
-      <button type="button" className="document-action" onClick={copyAddress}>
-        <span>{copyButtonLabel(status, "copy email")}</span>
-        <span aria-hidden="true">
-          {status === "copied" ? "✓" : status === "error" ? "!" : "＋"}
-        </span>
-      </button>
-      <span className="sr-only" aria-live="polite">
-        {status === "copied"
-          ? "Email address copied to clipboard."
-          : status === "error"
-            ? "Couldn't copy the email address automatically. Please select and copy it manually."
-            : ""}
-      </span>
     </>
   );
 }
 
 function fileContent(
   id: FileId,
-  emailCopyStatus: CopyStatus,
-  copyEmailAddress: () => Promise<void>,
+  emailCopyStatuses: Record<EmailType, CopyStatus>,
+  copyEmailAddress: (type: EmailType, address: string) => Promise<void>,
 ) {
   switch (id) {
     case "linkedin":
       return <LinkedInDocument />;
     case "email":
       return (
-        <EmailDocument status={emailCopyStatus} copyAddress={copyEmailAddress} />
+        <EmailDocument
+          statuses={emailCopyStatuses}
+          copyAddress={copyEmailAddress}
+        />
       );
     default:
       return <AboutDocument />;
@@ -256,9 +340,14 @@ export function PortfolioExplorer() {
   >({
     work: false,
     contact: false,
-    oss: false,
+    projects: false,
   });
-  const [emailCopyStatus, setEmailCopyStatus] = useState<CopyStatus>("idle");
+  const [emailCopyStatuses, setEmailCopyStatuses] = useState<
+    Record<EmailType, CopyStatus>
+  >({
+    personal: "idle",
+    work: "idle",
+  });
 
   const activeFile = activeFileId ? getFile(activeFileId) : null;
 
@@ -301,10 +390,20 @@ export function PortfolioExplorer() {
     }));
   }
 
-  async function copyEmailAddress() {
-    const succeeded = await copyTextToClipboard("rangan39@outlook.com");
-    setEmailCopyStatus(succeeded ? "copied" : "error");
-    window.setTimeout(() => setEmailCopyStatus("idle"), 1800);
+  async function copyEmailAddress(type: EmailType, address: string) {
+    const succeeded = await copyTextToClipboard(address);
+    setEmailCopyStatuses((current) => ({
+      ...current,
+      [type]: succeeded ? "copied" : "error",
+    }));
+    window.setTimeout(
+      () =>
+        setEmailCopyStatuses((current) => ({
+          ...current,
+          [type]: "idle",
+        })),
+      1800,
+    );
   }
 
   return (
@@ -355,7 +454,7 @@ export function PortfolioExplorer() {
               </span>
             </button>
             <div className="document-body">
-              {fileContent(activeFile.id, emailCopyStatus, copyEmailAddress)}
+              {fileContent(activeFile.id, emailCopyStatuses, copyEmailAddress)}
             </div>
           </article>
         ) : (

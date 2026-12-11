@@ -1,8 +1,7 @@
 # rangan39 portfolio
 
 A filesystem-style personal portfolio built with Next.js 16, TypeScript,
-Tailwind CSS, and shadcn/ui conventions. The project is configured for both
-Vercel and OpenAI Sites-compatible deployment.
+Tailwind CSS, and shadcn/ui conventions.
 
 ## Local development
 

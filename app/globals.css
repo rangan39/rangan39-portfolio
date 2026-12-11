@@ -94,7 +94,9 @@ button {
 .vault-root-link:focus-visible,
 .file-row:focus-visible,
 .return-row:focus-visible,
-.document-action:focus-visible {
+.document-action:focus-visible,
+.email-address:focus-visible,
+.email-copy:focus-visible {
   outline: 1px solid var(--amber);
   outline-offset: 4px;
 }
@@ -385,9 +387,17 @@ button {
 
 .document-lede {
   margin: 18px 0 0;
-  color: var(--muted);
+  color: #b5b1a9;
   font-size: clamp(16px, 2.2vw, 21px);
   line-height: 1.5;
+}
+
+.document-lede a,
+.document-copy a {
+  color: var(--amber);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
 }
 
 .document-copy {
@@ -456,6 +466,86 @@ button {
 }
 
 .document-action:hover {
+  border-color: rgba(255, 176, 0, 0.6);
+  color: var(--amber);
+}
+
+.email-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 34px;
+}
+
+.email-option {
+  min-width: 0;
+  border: 1px solid var(--line-strong);
+  padding: 18px;
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.email-option-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.email-option-label,
+.email-option-index {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.email-option-label {
+  color: var(--amber);
+}
+
+.email-option-index {
+  color: var(--faint);
+}
+
+.email-address {
+  display: inline-block;
+  max-width: 100%;
+  margin-top: 22px;
+  color: var(--paper);
+  font-size: clamp(11px, 1.4vw, 14px);
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-color: var(--amber);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.email-address:hover {
+  color: var(--amber);
+}
+
+.email-copy {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  padding: 12px 0 0;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+  transition:
+    color 120ms ease,
+    border-color 120ms ease;
+}
+
+.email-copy:hover {
   border-color: rgba(255, 176, 0, 0.6);
   color: var(--amber);
 }
@@ -553,6 +643,25 @@ button {
   .document-copy {
     font-size: 13px;
     line-height: 1.75;
+  }
+
+  .email-options {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    margin-top: 26px;
+  }
+
+  .email-option {
+    padding: 16px;
+  }
+
+  .email-address {
+    margin-top: 16px;
+    font-size: 13px;
+  }
+
+  .email-copy {
+    margin-top: 16px;
   }
 
   .document-record > div {

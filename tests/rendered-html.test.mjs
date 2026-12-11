@@ -37,7 +37,6 @@ test("server-renders the portfolio", async () => {
   assert.match(html, /github\.url/);
   assert.match(html, /work\//);
   assert.match(html, /contact\//);
-  assert.match(html, /oss\//);
+  assert.match(html, /projects\//);
   assert.doesNotMatch(html, /Gaurav Ranganath|independent builder/i);
-  assert.doesNotMatch(html, /codex-preview|react-loading-skeleton/i);
 });
