@@ -1,6 +1,16 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from "react";
+import type {
+  BlochSphereProps,
+  BlochSpherePhase,
+  QubitBits,
+} from "./bloch-sphere";
 
 type FileId =
   | "about"
@@ -8,7 +18,8 @@ type FileId =
   | "linkedin"
   | "email"
   | "debianGuide"
-  | "minecraftSkill";
+  | "minecraftSkill"
+  | "quantumRng";
 
 type GroupId = "work" | "contact" | "projects";
 
@@ -64,7 +75,7 @@ const groups: FileGroup[] = [
   {
     id: "projects",
     name: "projects/",
-    meta: "2 items",
+    meta: "3 items",
     children: [
       {
         id: "debianGuide",
@@ -81,6 +92,13 @@ const groups: FileGroup[] = [
         mode: "-rw",
         meta: "MIT",
         href: "https://github.com/rangan39/minecraft-server-skill",
+      },
+      {
+        id: "quantumRng",
+        name: "quantum-rng.app",
+        path: "~/r39/projects/quantum-rng.app",
+        mode: "-rwx",
+        meta: "prototype",
       },
     ],
   },
@@ -245,6 +263,332 @@ function LinkedInDocument() {
 
 type CopyStatus = "idle" | "copied" | "error";
 type EmailType = "personal" | "work";
+type QuantumPreviewPhase = BlochSpherePhase;
+const quantumProviders = [
+  { id: "ibm", name: "IBM Quantum Cloud" },
+  { id: "amazon-braket", name: "Amazon Braket" },
+  { id: "azure-quantum", name: "Azure Quantum" },
+] as const;
+type QuantumProviderId = (typeof quantumProviders)[number]["id"];
+const exampleBits: QubitBits = ["1", "0", "1", "1", "1", "0", "0", "1"];
+
+function QuantumRngDocument() {
+  const [selectedProvider, setSelectedProvider] =
+    useState<QuantumProviderId>("ibm");
+  const [previewPhase, setPreviewPhase] =
+    useState<QuantumPreviewPhase>("idle");
+  const [revealedQubitCount, setRevealedQubitCount] = useState(0);
+  const [previewCopyStatus, setPreviewCopyStatus] =
+    useState<CopyStatus>("idle");
+  const [BlochSphereView, setBlochSphereView] =
+    useState<ComponentType<BlochSphereProps> | null>(null);
+  const [sphereLoadError, setSphereLoadError] = useState(false);
+  const exampleBitstring = exampleBits.join("");
+  const exampleInteger = parseInt(exampleBitstring, 2);
+  const exampleHex = `0x${exampleInteger.toString(16).toUpperCase().padStart(2, "0")}`;
+  const isPreviewComplete = previewPhase === "complete";
+
+  useEffect(() => {
+    let active = true;
+
+    void import("./bloch-sphere")
+      .then(({ default: Component }) => {
+        if (active) setBlochSphereView(() => Component);
+      })
+      .catch(() => {
+        if (active) setSphereLoadError(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (previewPhase === "idle" || previewPhase === "complete") return;
+
+    if (previewPhase === "measurement") {
+      const nextRevealedCount = revealedQubitCount + 1;
+      const timeout = window.setTimeout(
+        () => {
+          setRevealedQubitCount(nextRevealedCount);
+          if (nextRevealedCount === exampleBits.length) {
+            setPreviewPhase("complete");
+          }
+        },
+        110,
+      );
+      return () => window.clearTimeout(timeout);
+    }
+
+    const nextPhase =
+      previewPhase === "hadamard" ? "superposition" : "measurement";
+    const timeout = window.setTimeout(
+      () => setPreviewPhase(nextPhase),
+      previewPhase === "hadamard" ? 850 : 1500,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [previewPhase, revealedQubitCount]);
+
+  const stages: {
+    phase: QuantumPreviewPhase;
+    label: string;
+    title: string;
+    description: string;
+  }[] = [
+    {
+      phase: "idle",
+      label: "01 · initialize",
+      title: "Ground state |0⟩",
+      description: "Qubits prepared at north pole",
+    },
+    {
+      phase: "hadamard",
+      label: "02 · gate pulse",
+      title: "Hadamard (H)",
+      description: "Rotating vectors to equator |+⟩",
+    },
+    {
+      phase: "superposition",
+      label: "03 · execution preview",
+      title: "Superposition",
+      description: "Illustrative state; no QPU job",
+    },
+    {
+      phase: "measurement",
+      label: "04 · readout",
+      title: "Wavefunction collapse",
+      description: "Example bits revealed",
+    },
+  ];
+  const activeStageIndex = {
+    idle: 0,
+    hadamard: 1,
+    superposition: 2,
+    measurement: 3,
+    complete: 3,
+  }[previewPhase];
+  const previewDescription = {
+    idle: "Preview ready. No quantum job has been submitted.",
+    hadamard: "Illustrating Hadamard gates across eight qubits.",
+    superposition: "Showing an illustrative superposition. No job is running.",
+    measurement: "Revealing example bits, not quantum measurement results.",
+    complete: "Preview complete. The displayed bitstring is illustrative only.",
+  }[previewPhase];
+  const previewStatus = {
+    idle: "STATUS: IDLE",
+    hadamard: "STATUS: APPLYING H",
+    superposition: "STATUS: SUPERPOSITION PREVIEW",
+    measurement: "STATUS: READOUT PREVIEW",
+    complete: "STATUS: ILLUSTRATIVE READOUT",
+  }[previewPhase];
+  const previewStatusDescription = {
+    idle: "Ready to preview the circuit lifecycle.",
+    hadamard: "Applying Hadamard gates in the visualization.",
+    superposition: "Illustrative equal-amplitude state; no QPU job is queued.",
+    measurement: "Showing a fixed example bitstring, not a measured result.",
+    complete: "Example readout complete. No quantum sample was generated.",
+  }[previewPhase];
+
+  return (
+    <>
+      <p className="document-eyebrow">project / quantum entropy</p>
+      <h2>Quantum RNG</h2>
+      <p className="document-lede">
+        A prototype for generating random numbers from quantum measurements.
+      </p>
+      <section
+        className="qrng-preview"
+        aria-label="Quantum circuit lifecycle preview"
+      >
+        <div className="qrng-preview-heading">
+          <div>
+            <p className="qrng-label">circuit visualization</p>
+            <h3>Eight qubits, one value</h3>
+          </div>
+          <div className="qrng-preview-actions">
+            <div className="qrng-provider-field">
+              <label className="qrng-label" htmlFor="qrng-provider">
+                provider
+              </label>
+              <select
+                className="qrng-provider-select"
+                id="qrng-provider"
+                value={selectedProvider}
+                onChange={(event) => {
+                  const provider = quantumProviders.find(
+                    ({ id }) => id === event.currentTarget.value,
+                  );
+                  if (provider) setSelectedProvider(provider.id);
+                }}
+              >
+                {quantumProviders.map((provider) => (
+                  <option key={provider.id} value={provider.id}>
+                    {provider.name}
+                  </option>
+                ))}
+              </select>
+              <span className="qrng-status">
+                <i aria-hidden="true" />
+                not connected
+              </span>
+            </div>
+            <button
+              type="button"
+              className="qrng-preview-button"
+              onClick={() => {
+                setRevealedQubitCount(0);
+                setPreviewCopyStatus("idle");
+                setPreviewPhase("hadamard");
+              }}
+              disabled={
+                previewPhase !== "idle" && previewPhase !== "complete"
+              }
+              aria-describedby="qrng-preview-note"
+            >
+              {previewPhase === "complete"
+                ? "replay preview"
+                : previewPhase === "idle"
+                  ? "preview lifecycle"
+                  : "preview running"}
+              <span aria-hidden="true">↻</span>
+            </button>
+          </div>
+        </div>
+        <section className="qrng-output" aria-label="Final number preview">
+          <div className="qrng-output-heading">
+            <div>
+              <p className="qrng-label">output / preview only</p>
+              <p className="qrng-output-caption">
+                {isPreviewComplete
+                  ? "Fixed illustrative value — not quantum output."
+                  : "Complete the lifecycle preview to reveal an example value."}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="qrng-copy"
+              disabled={!isPreviewComplete}
+              onClick={async () => {
+                const copied = await copyTextToClipboard(
+                  String(exampleInteger),
+                );
+                setPreviewCopyStatus(copied ? "copied" : "error");
+              }}
+            >
+              {copyButtonLabel(previewCopyStatus, "copy preview integer")}
+            </button>
+          </div>
+          <div className="qrng-result-grid">
+            <div className="qrng-result-card">
+              <span>base-10 integer</span>
+              <strong className="qrng-result-decimal">
+                {isPreviewComplete ? exampleInteger : "—"}
+              </strong>
+              <small>Range: 0–255</small>
+            </div>
+            <div className="qrng-result-card">
+              <span>raw bitstring (MSB→LSB)</span>
+              <strong className="qrng-result-binary">
+                {isPreviewComplete ? exampleBitstring : "--------"}
+              </strong>
+              <small>1 shot · 8 bits</small>
+            </div>
+            <div className="qrng-result-card">
+              <span>hexadecimal</span>
+              <strong className="qrng-result-hex">
+                {isPreviewComplete ? exampleHex : "0x—"}
+              </strong>
+              <small>1 byte</small>
+            </div>
+          </div>
+          <span className="sr-only" aria-live="polite">
+            {previewCopyStatus === "copied"
+              ? "Example integer copied to clipboard."
+              : previewCopyStatus === "error"
+                ? "Couldn't copy the example integer."
+                : ""}
+          </span>
+        </section>
+        <div className="qrng-preview-status">
+          <div>
+            <span className="qrng-preview-badge">{previewStatus}</span>
+            <span className="qrng-preview-status-description">
+              {previewStatusDescription}
+            </span>
+          </div>
+          <span className="qrng-circuit-expression">
+            Circuit: |0⟩ → [H] → [M]
+          </span>
+        </div>
+        <ol className="qrng-stage-grid" aria-label="Circuit stages">
+          {stages.map((stage, index) => (
+            <li
+              className={`qrng-stage ${
+                index === activeStageIndex
+                  ? "is-active"
+                  : index < activeStageIndex
+                    ? "is-complete"
+                    : ""
+              }`}
+              key={stage.phase}
+              aria-current={index === activeStageIndex ? "step" : undefined}
+            >
+              <span>{stage.label}</span>
+              <strong>{stage.title}</strong>
+              <small>{stage.description}</small>
+            </li>
+          ))}
+        </ol>
+        {BlochSphereView ? (
+          <BlochSphereView
+            phase={previewPhase}
+            bits={exampleBits}
+            revealedQubitCount={revealedQubitCount}
+          />
+        ) : (
+          <figure className="qrng-bloch-card">
+            <div className="qrng-bloch-heading">
+              <div>
+                <span className="qrng-bloch-kicker">qubit register</span>
+                <strong>Eight qubits · one sphere each</strong>
+              </div>
+            </div>
+            <div className="qrng-bloch-plot-wrap">
+              <span
+                className={
+                  sphereLoadError ? "qrng-bloch-error" : "qrng-bloch-loading"
+                }
+                role={sphereLoadError ? "alert" : undefined}
+              >
+                {sphereLoadError
+                  ? "The 3D visualization could not load."
+                  : "Loading 3D visualization…"}
+              </span>
+            </div>
+            <figcaption className="qrng-bloch-caption">
+              <span>North: |0⟩ · South: |1⟩</span>
+              <a
+                href="https://github.com/kherb27/Blochy"
+                target="_blank"
+                rel="noreferrer"
+              >
+                based on Blochy (MIT)
+              </a>
+            </figcaption>
+          </figure>
+        )}
+        <p className="qrng-preview-note" id="qrng-preview-note">
+          This is a fixed example bitstring for animation only. It does not
+          submit a quantum job or generate entropy.
+        </p>
+        <span className="sr-only" aria-live="polite">
+          {previewDescription}
+        </span>
+      </section>
+    </>
+  );
+}
 
 function copyButtonLabel(status: CopyStatus, idleLabel: string) {
   if (status === "copied") return "copied";
@@ -321,6 +665,8 @@ function fileContent(
   switch (id) {
     case "linkedin":
       return <LinkedInDocument />;
+    case "quantumRng":
+      return <QuantumRngDocument />;
     case "email":
       return (
         <EmailDocument
@@ -355,7 +701,9 @@ export function PortfolioExplorer() {
     function syncFileFromHistory() {
       const fileId = window.location.hash.slice(1);
       setActiveFileId(
-        fileId === "about" || fileId === "email" ? fileId : null,
+        fileId === "about" || fileId === "email" || fileId === "quantumRng"
+          ? fileId
+          : null,
       );
     }
 
@@ -453,7 +801,11 @@ export function PortfolioExplorer() {
                 ↵
               </span>
             </button>
-            <div className="document-body">
+            <div
+              className={`document-body${
+                activeFile.name.endsWith(".app") ? " document-body--app" : ""
+              }`}
+            >
               {fileContent(activeFile.id, emailCopyStatuses, copyEmailAddress)}
             </div>
           </article>
@@ -564,7 +916,7 @@ export function PortfolioExplorer() {
         )}
 
         <div className="vault-footer" aria-hidden="true">
-          <span>{activeFile ? activeFile.name : "5 items / 6 files"}</span>
+          <span>{activeFile ? activeFile.name : "5 items / 7 files"}</span>
           <span className="vault-signal">
             <i />
             ready
