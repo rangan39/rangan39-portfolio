@@ -691,23 +691,21 @@ button {
   margin-top: 8px;
   overflow-wrap: anywhere;
   font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: clamp(18px, 2.4vw, 28px);
   font-weight: 600;
   line-height: 1.15;
 }
 
 .qrng-result-decimal {
   color: var(--paper);
-  font-size: 28px;
 }
 
 .qrng-result-binary {
   color: #34d399;
-  font-size: clamp(14px, 1.7vw, 19px);
 }
 
 .qrng-result-hex {
   color: #38bdf8;
-  font-size: 25px;
 }
 
 .qrng-result-card > small {
@@ -978,6 +976,175 @@ button {
   color: var(--muted);
   font-size: 10px;
   letter-spacing: 0.08em;
+}
+
+.journal-entry-list {
+  margin: 40px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line-strong);
+  list-style: none;
+}
+
+.journal-entry-list li {
+  border-bottom: 1px solid var(--line);
+}
+
+.journal-entry-link {
+  display: grid;
+  gap: 10px;
+  padding: 20px 0;
+  color: var(--paper);
+  text-decoration: none;
+}
+
+.journal-entry-link:hover strong {
+  color: var(--amber);
+}
+
+.journal-entry-date {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+.journal-entry-link strong {
+  font-size: 15px;
+  font-weight: 500;
+  transition: color 120ms ease;
+}
+
+.journal-entry-summary,
+.journal-empty {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.journal-empty {
+  margin: 40px 0 0;
+  border: 1px solid var(--line);
+  padding: 18px;
+}
+
+.journal-empty code,
+.journal-markdown code {
+  color: var(--amber);
+}
+
+.journal-back {
+  display: inline-block;
+  margin: 0 0 28px;
+  color: var(--muted);
+  font-size: 11px;
+  text-decoration: none;
+}
+
+.journal-back:hover {
+  color: var(--amber);
+}
+
+.journal-markdown {
+  max-width: 650px;
+  margin-top: 36px;
+  color: #b5b1a9;
+  font-size: 14px;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+
+.journal-markdown > :first-child {
+  margin-top: 0;
+}
+
+.journal-markdown p,
+.journal-markdown ul,
+.journal-markdown ol,
+.journal-markdown blockquote,
+.journal-markdown pre,
+.journal-markdown table {
+  margin: 0 0 18px;
+}
+
+.journal-markdown h1,
+.journal-markdown h2,
+.journal-markdown h3,
+.journal-markdown h4 {
+  margin: 32px 0 12px;
+  color: var(--paper);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.25;
+}
+
+.journal-markdown h1 {
+  font-size: 28px;
+}
+
+.journal-markdown h2 {
+  font-size: 23px;
+}
+
+.journal-markdown h3 {
+  font-size: 18px;
+}
+
+.journal-markdown a {
+  color: var(--amber);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.journal-markdown ul,
+.journal-markdown ol {
+  padding-left: 24px;
+}
+
+.journal-markdown li + li {
+  margin-top: 6px;
+}
+
+.journal-markdown blockquote {
+  border-left: 2px solid var(--amber);
+  padding-left: 16px;
+  color: var(--muted);
+}
+
+.journal-markdown pre {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.journal-markdown pre code {
+  color: var(--paper);
+  font-size: 12px;
+}
+
+.journal-markdown :not(pre) > code {
+  border: 1px solid var(--line);
+  padding: 2px 5px;
+  font-size: 0.9em;
+}
+
+.journal-markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.journal-markdown th,
+.journal-markdown td {
+  border: 1px solid var(--line);
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.journal-markdown th {
+  color: var(--paper);
+  font-weight: 500;
 }
 
 @keyframes document-enter {

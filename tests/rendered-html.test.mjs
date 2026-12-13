@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-async function render() {
+async function render(path = "/") {
   const workerUrl = new URL("../dist/server/index.js", import.meta.url);
   workerUrl.searchParams.set("test", `${process.pid}-${Date.now()}`);
   const { default: worker } = await import(workerUrl.href);
 
   return worker.fetch(
-    new Request("http://localhost/", {
+    new Request(`http://localhost${path}`, {
       headers: { accept: "text/html" },
     }),
     {
@@ -22,21 +22,20 @@ async function render() {
   );
 }
 
-test("server-renders the portfolio", async () => {
+test("server-renders the public portfolio", async () => {
   const response = await render();
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
 
   const html = await response.text();
-  assert.match(
-    html,
-    /<title>r39 \/ archive<\/title>/i,
-  );
+  assert.match(html, /<title>r39 \/ archive<\/title>/i);
   assert.match(html, /small software, strange ideas, useful edges\./i);
   assert.match(html, /about\.txt/);
   assert.match(html, /github\.url/);
   assert.match(html, /work\//);
   assert.match(html, /contact\//);
   assert.match(html, /projects\//);
+  assert.match(html, /journal\//);
+  assert.match(html, /NeurIPS 2026 Retrospective: What Counts as Progress\?/);
   assert.doesNotMatch(html, /Gaurav Ranganath|independent builder/i);
 });

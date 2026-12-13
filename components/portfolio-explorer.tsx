@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  lazy,
+  Suspense,
   useEffect,
   useState,
   type ComponentType,
@@ -11,6 +13,13 @@ import type {
   BlochSpherePhase,
   QubitBits,
 } from "./bloch-sphere";
+import { journalEntries } from "../lib/journal";
+
+const JournalDocument = lazy(() =>
+  import("./journal-document").then(({ JournalDocument: Component }) => ({
+    default: Component,
+  })),
+);
 
 type FileId =
   | "about"
@@ -19,9 +28,10 @@ type FileId =
   | "email"
   | "debianGuide"
   | "minecraftSkill"
-  | "quantumRng";
+  | "quantumRng"
+  | "journal";
 
-type GroupId = "work" | "contact" | "projects";
+type GroupId = "work" | "contact" | "projects" | "journal";
 
 type FileRecord = {
   id: FileId;
@@ -99,6 +109,20 @@ const groups: FileGroup[] = [
         path: "~/r39/projects/quantum-rng.app",
         mode: "-rwx",
         meta: "prototype",
+      },
+    ],
+  },
+  {
+    id: "journal",
+    name: "journal/",
+    meta: `${journalEntries.length} entries`,
+    children: [
+      {
+        id: "journal",
+        name: "index.md",
+        path: "~/r39/journal/index.md",
+        mode: "-rw",
+        meta: `${journalEntries.length} entries`,
       },
     ],
   },
@@ -667,6 +691,12 @@ function fileContent(
       return <LinkedInDocument />;
     case "quantumRng":
       return <QuantumRngDocument />;
+    case "journal":
+      return (
+        <Suspense fallback={<p className="document-lede">Loading journal…</p>}>
+          <JournalDocument />
+        </Suspense>
+      );
     case "email":
       return (
         <EmailDocument
@@ -687,6 +717,7 @@ export function PortfolioExplorer() {
     work: false,
     contact: false,
     projects: false,
+    journal: false,
   });
   const [emailCopyStatuses, setEmailCopyStatuses] = useState<
     Record<EmailType, CopyStatus>
@@ -700,8 +731,15 @@ export function PortfolioExplorer() {
   useEffect(() => {
     function syncFileFromHistory() {
       const fileId = window.location.hash.slice(1);
+      if (fileId.startsWith("journal/")) {
+        setActiveFileId("journal");
+        return;
+      }
       setActiveFileId(
-        fileId === "about" || fileId === "email" || fileId === "quantumRng"
+        fileId === "about" ||
+          fileId === "email" ||
+          fileId === "quantumRng" ||
+          fileId === "journal"
           ? fileId
           : null,
       );
@@ -916,7 +954,11 @@ export function PortfolioExplorer() {
         )}
 
         <div className="vault-footer" aria-hidden="true">
-          <span>{activeFile ? activeFile.name : "5 items / 7 files"}</span>
+          <span>
+            {activeFile
+              ? activeFile.name
+              : `${2 + groups.length} items / ${files.length} files`}
+          </span>
           <span className="vault-signal">
             <i />
             ready
