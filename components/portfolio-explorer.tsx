@@ -14,6 +14,7 @@ import type {
   BlochSpherePhase,
   QubitBits,
 } from "./bloch-sphere";
+import { PortfolioBackground } from "./portfolio-background";
 import { journalEntries } from "../lib/journal";
 
 const JournalDocument = lazy(() =>
@@ -784,6 +785,7 @@ export function PortfolioExplorer() {
 
   return (
     <main className="archive-shell">
+      <PortfolioBackground />
       <section className="vault" aria-label="r39 filesystem">
         <div className="vault-bar">
           <span className="vault-path">
