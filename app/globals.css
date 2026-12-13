@@ -334,6 +334,7 @@ button {
 
 .document-view {
   min-height: 458px;
+  background: var(--panel-solid);
 }
 
 .directory-terminal .directory-view--terminal {
