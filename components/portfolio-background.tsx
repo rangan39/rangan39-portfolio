@@ -179,6 +179,7 @@ export function PortfolioBackground() {
   useEffect(() => {
     let element: HTMLElement | null = null;
     let disposed = false;
+    let loading = false;
     const motionPreference = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     );
@@ -186,23 +187,35 @@ export function PortfolioBackground() {
       backgrounds[Math.floor(Math.random() * backgrounds.length)];
 
     async function addBackground() {
-      if (motionPreference.matches || element) return;
+      if (motionPreference.matches || element || loading) return;
 
-      await background.load();
-      if (disposed || motionPreference.matches || !containerRef.current) return;
+      loading = true;
+      try {
+        await background.load();
+        const container = containerRef.current;
+        if (disposed || motionPreference.matches || !container) return;
 
-      element = document.createElement(background.tag);
-      for (const [name, value] of Object.entries(background.attributes)) {
-        element.setAttribute(name, value);
+        const nextElement = document.createElement(background.tag);
+        for (const [name, value] of Object.entries(background.attributes)) {
+          nextElement.setAttribute(name, value);
+        }
+        container.appendChild(nextElement);
+        element = nextElement;
+        container.dataset.background = background.name;
+      } finally {
+        loading = false;
       }
-      containerRef.current.dataset.background = background.name;
-      containerRef.current.appendChild(element);
+    }
+
+    function removeBackground() {
+      element?.remove();
+      element = null;
+      containerRef.current?.removeAttribute("data-background");
     }
 
     function handleMotionPreferenceChange() {
       if (motionPreference.matches) {
-        element?.remove();
-        element = null;
+        removeBackground();
       } else {
         void addBackground().catch((error: unknown) => {
           console.error("Unable to load the portfolio background.", error);
@@ -221,7 +234,7 @@ export function PortfolioBackground() {
         "change",
         handleMotionPreferenceChange,
       );
-      element?.remove();
+      removeBackground();
     };
   }, []);
 

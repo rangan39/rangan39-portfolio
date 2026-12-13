@@ -785,7 +785,7 @@ export function PortfolioExplorer() {
 
   return (
     <main className="archive-shell">
-      <PortfolioBackground />
+      {!activeFile && !activeGroup && <PortfolioBackground />}
       <section className="vault" aria-label="r39 filesystem">
         <div className="vault-bar">
           <span className="vault-path">
