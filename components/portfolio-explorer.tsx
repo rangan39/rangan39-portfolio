@@ -3,6 +3,7 @@
 import {
   lazy,
   Suspense,
+  useCallback,
   useEffect,
   useState,
   type ComponentType,
@@ -31,7 +32,8 @@ type FileId =
   | "quantumRng"
   | "journal";
 
-type GroupId = "work" | "contact" | "projects" | "journal";
+type GroupId = "projects" | "journal";
+const indexHref = "/";
 
 type FileRecord = {
   id: FileId;
@@ -66,22 +68,24 @@ const githubFile: FileRecord = {
   href: "https://github.com/rangan39",
 };
 
+const linkedinFile: FileRecord = {
+  id: "linkedin",
+  name: "linkedin.url",
+  path: "~/r39/linkedin.url",
+  mode: "-rw",
+  meta: "link",
+  href: "https://www.linkedin.com/in/gaurav-ranganath/",
+};
+
+const emailFile: FileRecord = {
+  id: "email",
+  name: "email.txt",
+  path: "~/r39/email.txt",
+  mode: "-rw",
+  meta: "2 inboxes",
+};
+
 const groups: FileGroup[] = [
-  {
-    id: "work",
-    name: "work/",
-    meta: "1 item",
-    children: [
-      {
-        id: "linkedin",
-        name: "linkedin.url",
-        path: "~/r39/work/linkedin.url",
-        mode: "-rw",
-        meta: "link",
-        href: "https://www.linkedin.com/in/gaurav-ranganath/",
-      },
-    ],
-  },
   {
     id: "projects",
     name: "projects/",
@@ -126,30 +130,24 @@ const groups: FileGroup[] = [
       },
     ],
   },
-  {
-    id: "contact",
-    name: "contact/",
-    meta: "1 item",
-    children: [
-      {
-        id: "email",
-        name: "email.txt",
-        path: "~/r39/contact/email.txt",
-        mode: "-rw",
-        meta: "0.1k",
-      },
-    ],
-  },
 ];
 
 const files = [
   aboutFile,
   githubFile,
+  linkedinFile,
+  emailFile,
   ...groups.flatMap((group) => group.children),
 ];
 
 function getFile(id: FileId) {
   return files.find((file) => file.id === id) ?? aboutFile;
+}
+
+function getParentPathHref(fileId: FileId) {
+  if (fileId === "journal") return "#journal";
+  if (fileId === "quantumRng") return "#projects";
+  return indexHref;
 }
 
 async function copyTextToClipboard(text: string): Promise<boolean> {
@@ -711,14 +709,7 @@ function fileContent(
 
 export function PortfolioExplorer() {
   const [activeFileId, setActiveFileId] = useState<FileId | null>(null);
-  const [expandedGroups, setExpandedGroups] = useState<
-    Record<GroupId, boolean>
-  >({
-    work: false,
-    contact: false,
-    projects: false,
-    journal: false,
-  });
+  const [activeGroupId, setActiveGroupId] = useState<GroupId | null>(null);
   const [emailCopyStatuses, setEmailCopyStatuses] = useState<
     Record<EmailType, CopyStatus>
   >({
@@ -727,54 +718,53 @@ export function PortfolioExplorer() {
   });
 
   const activeFile = activeFileId ? getFile(activeFileId) : null;
+  const activeGroup = activeGroupId
+    ? groups.find((group) => group.id === activeGroupId) ?? null
+    : null;
+
+  const returnToIndex = useCallback(() => {
+    window.location.hash = "";
+  }, []);
 
   useEffect(() => {
     function syncFileFromHistory() {
       const fileId = window.location.hash.slice(1);
       if (fileId.startsWith("journal/")) {
         setActiveFileId("journal");
+        setActiveGroupId(null);
         return;
       }
-      setActiveFileId(
+      if (
         fileId === "about" ||
-          fileId === "email" ||
-          fileId === "quantumRng" ||
-          fileId === "journal"
-          ? fileId
-          : null,
-      );
-    }
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && activeFileId) {
-        returnToIndex();
+        fileId === "email" ||
+        fileId === "quantumRng" ||
+        fileId === "journal"
+      ) {
+        setActiveFileId(fileId);
+        setActiveGroupId(null);
+        return;
       }
+
+      const group = groups.find((item) => item.id === fileId);
+      setActiveFileId(null);
+      setActiveGroupId(group?.id ?? null);
     }
 
     syncFileFromHistory();
     window.addEventListener("hashchange", syncFileFromHistory);
+    return () => window.removeEventListener("hashchange", syncFileFromHistory);
+  }, []);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && (activeFileId || activeGroupId)) {
+        returnToIndex();
+      }
+    }
+
     window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("hashchange", syncFileFromHistory);
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [activeFileId]);
-
-  function returnToIndex() {
-    window.history.replaceState(
-      null,
-      "",
-      `${window.location.pathname}${window.location.search}`,
-    );
-    setActiveFileId(null);
-  }
-
-  function toggleGroup(id: GroupId) {
-    setExpandedGroups((current) => ({
-      ...current,
-      [id]: !current[id],
-    }));
-  }
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [activeFileId, activeGroupId, returnToIndex]);
 
   async function copyEmailAddress(type: EmailType, address: string) {
     const succeeded = await copyTextToClipboard(address);
@@ -797,19 +787,23 @@ export function PortfolioExplorer() {
       <section className="vault" aria-label="r39 filesystem">
         <div className="vault-bar">
           <span className="vault-path">
-            {activeFile ? (
+            {activeFile || activeGroup ? (
               <>
-                <button
-                  type="button"
+                <a
                   className="vault-root-link"
-                  onClick={returnToIndex}
+                  href={indexHref}
                   aria-label="Return to index"
                 >
                   ~/r39
-                </button>
-                <span className="vault-current-path">
-                  {activeFile.path.replace("~/r39", "")}
-                </span>
+                </a>
+                <a
+                  className="vault-current-path"
+                  href={activeFile ? getParentPathHref(activeFile.id) : indexHref}
+                >
+                  {activeFile
+                    ? activeFile.path.replace("~/r39", "")
+                    : `/${activeGroup?.name}`}
+                </a>
               </>
             ) : (
               <>
@@ -818,33 +812,67 @@ export function PortfolioExplorer() {
             )}
           </span>
           <span className="vault-kind">
-            {activeFile ? activeFile.name.split(".").at(-1) : "index"}
+            {activeFile
+              ? activeFile.name.split(".").at(-1)
+              : activeGroup
+                ? "directory"
+                : "index"}
           </span>
         </div>
 
         {activeFile ? (
           <article className="document-view">
-            <button
-              type="button"
-              className="return-row"
-              onClick={returnToIndex}
-              aria-label="Back to index"
-            >
-              <span className="return-icon" aria-hidden="true">
-                ←
-              </span>
-              <span className="return-name">back to index</span>
-              <kbd className="return-shortcut">esc</kbd>
-              <span className="entry-arrow" aria-hidden="true">
-                ↵
-              </span>
-            </button>
             <div
               className={`document-body${
                 activeFile.name.endsWith(".app") ? " document-body--app" : ""
               }`}
             >
               {fileContent(activeFile.id, emailCopyStatuses, copyEmailAddress)}
+            </div>
+          </article>
+        ) : activeGroup ? (
+          <article className="document-view directory-terminal">
+            <div className="directory-view directory-view--terminal">
+              <div className="listing-head" aria-hidden="true">
+                <span>mode</span>
+                <span>name</span>
+                <span>data</span>
+                <span />
+              </div>
+              {activeGroup.children.map((file) => {
+                const rowContent = (
+                  <>
+                    <span className="entry-mode">{file.mode}</span>
+                    <span className="entry-name">{file.name}</span>
+                    <span className="entry-meta">{file.meta}</span>
+                    <span className="entry-arrow" aria-hidden="true">
+                      {file.href ? "↗" : "→"}
+                    </span>
+                  </>
+                );
+
+                return file.href ? (
+                  <a
+                    className="file-row"
+                    href={file.href}
+                    key={file.id}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`Open ${file.name}`}
+                  >
+                    {rowContent}
+                  </a>
+                ) : (
+                  <a
+                    className="file-row"
+                    href={`#${file.id}`}
+                    key={file.id}
+                    aria-label={`Open ${file.name}`}
+                  >
+                    {rowContent}
+                  </a>
+                );
+              })}
             </div>
           </article>
         ) : (
@@ -884,70 +912,48 @@ export function PortfolioExplorer() {
               </span>
             </a>
 
+            <a
+              className="file-row"
+              href={linkedinFile.href}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`Open ${linkedinFile.name}`}
+            >
+              <span className="entry-mode">{linkedinFile.mode}</span>
+              <span className="entry-name">{linkedinFile.name}</span>
+              <span className="entry-meta">{linkedinFile.meta}</span>
+              <span className="entry-arrow" aria-hidden="true">
+                ↗
+              </span>
+            </a>
+
+            <a
+              className="file-row"
+              href={`#${emailFile.id}`}
+              aria-label={`Open ${emailFile.name}`}
+            >
+              <span className="entry-mode">{emailFile.mode}</span>
+              <span className="entry-name">{emailFile.name}</span>
+              <span className="entry-meta">{emailFile.meta}</span>
+              <span className="entry-arrow" aria-hidden="true">
+                →
+              </span>
+            </a>
+
             {groups.map((group) => {
-              const isExpanded = expandedGroups[group.id];
-
               return (
-                <div className="folder-group" key={group.id}>
-                  <button
-                    type="button"
-                    className="file-row folder-row"
-                    onClick={() => toggleGroup(group.id)}
-                    aria-expanded={isExpanded}
-                    aria-controls={`${group.id}-files`}
-                  >
-                    <span className="entry-mode">drw</span>
-                    <span className="entry-name">{group.name}</span>
-                    <span className="entry-meta">{group.meta}</span>
-                    <span className="entry-arrow" aria-hidden="true">
-                      {isExpanded ? "−" : "+"}
-                    </span>
-                  </button>
-
-                  {isExpanded ? (
-                    <div className="nested-files" id={`${group.id}-files`}>
-                      {group.children.map((file) => {
-                        const rowContent = (
-                          <>
-                            <span className="entry-mode">{file.mode}</span>
-                            <span className="entry-name">
-                              <span className="nested-branch" aria-hidden="true">
-                                └─
-                              </span>
-                              {file.name}
-                            </span>
-                            <span className="entry-meta">{file.meta}</span>
-                            <span className="entry-arrow" aria-hidden="true">
-                              {file.href ? "↗" : "→"}
-                            </span>
-                          </>
-                        );
-
-                        return file.href ? (
-                          <a
-                            className="file-row nested-row"
-                            href={file.href}
-                            key={file.id}
-                            target="_blank"
-                            rel="noreferrer"
-                            aria-label={`Open ${file.name}`}
-                          >
-                            {rowContent}
-                          </a>
-                        ) : (
-                          <a
-                            className="file-row nested-row"
-                            href={`#${file.id}`}
-                            key={file.id}
-                            aria-label={`Open ${file.name}`}
-                          >
-                            {rowContent}
-                          </a>
-                        );
-                      })}
-                    </div>
-                  ) : null}
-                </div>
+                <a
+                  className="file-row folder-row"
+                  key={group.id}
+                  href={`#${group.id}`}
+                >
+                  <span className="entry-mode">drw</span>
+                  <span className="entry-name">{group.name}</span>
+                  <span className="entry-meta">{group.meta}</span>
+                  <span className="entry-arrow" aria-hidden="true">
+                    →
+                  </span>
+                </a>
               );
             })}
           </div>
@@ -957,7 +963,9 @@ export function PortfolioExplorer() {
           <span>
             {activeFile
               ? activeFile.name
-              : `${2 + groups.length} items / ${files.length} files`}
+              : activeGroup
+                ? `${activeGroup.meta} / ${activeGroup.name}`
+                : `${4 + groups.length} items / ${files.length} files`}
           </span>
           <span className="vault-signal">
             <i />

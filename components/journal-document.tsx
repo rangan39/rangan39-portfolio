@@ -37,9 +37,6 @@ export function JournalDocument() {
     <JournalEntryDocument entry={selectedEntry} />
   ) : selectedSlug ? (
     <>
-      <a className="journal-back" href="#journal">
-        ← all entries
-      </a>
       <p className="document-eyebrow">journal / not found</p>
       <h2>Entry not found</h2>
       <p className="document-lede">
@@ -125,14 +122,9 @@ function JournalEntryDocument({ entry }: { entry: JournalEntry }) {
 
   return (
     <>
-      <a className="journal-back" href="#journal">
-        ← all entries
-      </a>
       <p className="document-eyebrow">
         journal / <time dateTime={entry.date}>{entry.date}</time>
       </p>
-      <h2>{entry.title}</h2>
-      <p className="document-lede">{entry.summary}</p>
       <div className="journal-markdown">
         {contentState.status === "loading" ? (
           <p>Loading entry…</p>
@@ -142,7 +134,17 @@ function JournalEntryDocument({ entry }: { entry: JournalEntry }) {
             <code>public/journal/</code>.
           </p>
         ) : (
-          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+          <ReactMarkdown
+            remarkPlugins={[remarkGfm]}
+            components={{
+              h1: ({ children }) => (
+                <>
+                  <h1>{children}</h1>
+                  <p className="document-lede">{entry.summary}</p>
+                </>
+              ),
+            }}
+          >
             {contentState.markdown}
           </ReactMarkdown>
         )}

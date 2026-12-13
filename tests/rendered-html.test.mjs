@@ -32,10 +32,12 @@ test("server-renders the public portfolio", async () => {
   assert.match(html, /small software, strange ideas, useful edges\./i);
   assert.match(html, /about\.txt/);
   assert.match(html, /github\.url/);
-  assert.match(html, /work\//);
-  assert.match(html, /contact\//);
+  assert.match(html, /linkedin\.url/);
+  assert.doesNotMatch(html, /work\//);
+  assert.match(html, /email\.txt/);
+  assert.doesNotMatch(html, /contact\//);
   assert.match(html, /projects\//);
   assert.match(html, /journal\//);
-  assert.match(html, /NeurIPS 2026 Retrospective: What Counts as Progress\?/);
+  assert.doesNotMatch(html, /nested-files|nested-row|nested-branch/);
   assert.doesNotMatch(html, /Gaurav Ranganath|independent builder/i);
 });
