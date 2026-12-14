@@ -67,6 +67,8 @@ export async function startWorker({ stateDir, vars = {}, outbound } = {}) {
     bindings: { ...config.vars, ...vars },
     d1Databases: { [database.binding]: database.database_id },
     d1Persist: join(stateDir, "v3", "d1"),
+    r2Buckets: Object.fromEntries((config.r2_buckets ?? []).map((bucket) => [bucket.binding, bucket.bucket_name])),
+    r2Persist: join(stateDir, "v3", "r2"),
     outboundService:
       outbound ??
       ((request) =>

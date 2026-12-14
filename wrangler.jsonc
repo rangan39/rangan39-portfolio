@@ -13,6 +13,13 @@
     "ACCESS_AUD": "a87f3f9cffa2c01e362eabc8bb830a36c62c50c2a5b91506a5cb6c6780f29415",
     "ADMIN_EMAILS": "gaurav.ranganath@gmail.com"
   },
+  // Images uploaded through the admin, served at /media/<key>.
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "rangan39-portfolio-media"
+    }
+  ],
   "d1_databases": [
     {
       "binding": "DB",

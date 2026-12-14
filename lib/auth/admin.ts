@@ -73,3 +73,28 @@ export async function adminWriteOrResponse(
     );
   }
 }
+
+/**
+ * For admin uploads: the admin, or the error response to return as-is. Same
+ * Access and same-origin checks as JSON writes; the body is read by the
+ * caller, which must still check its real size.
+ */
+export async function adminUploadOrResponse(
+  request: Request,
+  maxBytes: number,
+): Promise<AdminIdentity | Response> {
+  const admin = await adminOrResponse(request);
+  if (admin instanceof Response) return admin;
+
+  const origin = request.headers.get("origin");
+  if (origin !== new URL(request.url).origin) {
+    console.warn(`Admin upload refused: Origin ${origin ?? "(none)"} does not match ${request.url}`);
+    return Response.json({ error: "Uploads must come from the admin pages on this site." }, { status: 403 });
+  }
+  const declaredLength = Number(request.headers.get("content-length") ?? "0");
+  if (declaredLength > maxBytes) {
+    return Response.json({ error: `Images can be up to ${maxBytes / 1024 / 1024} MB.` }, { status: 413 });
+  }
+  return admin;
+}
+

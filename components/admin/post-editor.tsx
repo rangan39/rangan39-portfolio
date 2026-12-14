@@ -12,6 +12,7 @@ import {
 } from "../../lib/content/journal-validation";
 import type { Revision, RevisionReason, RevisionSummary } from "../../lib/content/admin-repository";
 import { JournalMarkdown } from "../documents/journal-markdown";
+import { InsertImageButton, insertAtCursor } from "./image-upload";
 
 type Mode = "create" | "edit";
 
@@ -309,7 +310,21 @@ export function PostEditor({
         </div>
 
         <div className="admin-field admin-field--body">
-          <label htmlFor="post-body">body · markdown</label>
+          <span className="admin-label-row">
+            <label htmlFor="post-body">body · markdown</label>
+            <InsertImageButton
+              onInsert={(markdown) =>
+                update(
+                  "bodyMarkdown",
+                  insertAtCursor(
+                    document.getElementById("post-body") as HTMLTextAreaElement | null,
+                    fields.bodyMarkdown,
+                    markdown,
+                  ),
+                )
+              }
+            />
+          </span>
           <textarea
             id="post-body"
             value={fields.bodyMarkdown}
