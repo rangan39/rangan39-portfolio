@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import type { JournalEntry } from "../../lib/content/types";
 import { useSiteContent } from "../site-content";
+import { JournalMarkdown } from "./journal-markdown";
 
 type EntryContentState =
   | { status: "loading" }
@@ -135,28 +134,10 @@ function JournalEntryDocument({ entry }: { entry: JournalEntry }) {
             Could not load this entry. Reload the page to try again.
           </p>
         ) : (
-          <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
-            components={{
-              h1: ({ children }) => (
-                <>
-                  <h1>{children}</h1>
-                  <p className="document-lede">{entry.summary}</p>
-                </>
-              ),
-              // Links to other sites open in a new tab so readers keep their place.
-              a: ({ href, children }) =>
-                href?.startsWith("http") ? (
-                  <a href={href} target="_blank" rel="noreferrer">
-                    {children}
-                  </a>
-                ) : (
-                  <a href={href}>{children}</a>
-                ),
-            }}
-          >
-            {contentState.markdown}
-          </ReactMarkdown>
+          <JournalMarkdown
+            markdown={contentState.markdown}
+            summary={entry.summary}
+          />
         )}
       </div>
     </>

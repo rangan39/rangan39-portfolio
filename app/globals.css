@@ -2433,3 +2433,259 @@ button {
   color: var(--paper);
   font-weight: 500;
 }
+
+/* ------------------------------------------------------------------ admin */
+
+.archive-shell--wide {
+  width: min(1320px, calc(100% - 48px));
+}
+
+.admin-crumb-current {
+  color: var(--muted);
+}
+
+.admin-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 26px 30px 0;
+}
+
+.admin-toolbar-title {
+  margin: 0;
+}
+
+.admin-empty {
+  padding: 18px 30px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.post-editor-preview .admin-empty {
+  padding: 0;
+}
+
+.status-badge {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.status-badge--draft {
+  color: var(--muted);
+}
+
+.status-badge--published {
+  color: var(--amber);
+}
+
+.admin-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  padding: 0 14px;
+  color: var(--paper);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  text-transform: uppercase;
+  transition:
+    color 120ms ease,
+    border-color 120ms ease,
+    background-color 120ms ease;
+}
+
+.admin-button:hover:not(:disabled) {
+  border-color: rgba(255, 176, 0, 0.6);
+  color: var(--amber);
+}
+
+.admin-button--primary {
+  border-color: rgba(255, 176, 0, 0.55);
+  color: var(--amber);
+  background: var(--amber-soft);
+}
+
+.admin-button--danger:hover:not(:disabled) {
+  border-color: rgba(248, 113, 113, 0.7);
+  color: #f87171;
+}
+
+.admin-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.admin-button:focus-visible,
+.admin-link:focus-visible {
+  outline: 1px solid var(--amber);
+  outline-offset: 3px;
+}
+
+.admin-link {
+  align-self: flex-start;
+  color: var(--muted);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.admin-link:hover {
+  color: var(--amber);
+}
+
+.post-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 640px;
+  background: var(--panel-solid);
+}
+
+.post-editor-form {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 22px;
+  padding: 32px 30px 40px;
+  border-right: 1px solid var(--line);
+}
+
+.post-editor-preview {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  max-height: calc(100svh - 48px);
+  min-width: 0;
+  overflow: auto;
+  padding: 32px clamp(24px, 4vw, 56px) 56px;
+}
+
+.post-editor-preview .journal-markdown {
+  margin-top: 0;
+}
+
+.admin-preview-label {
+  margin: 0 0 22px;
+  color: var(--faint);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.admin-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-field label {
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.admin-field input,
+.admin-field textarea {
+  width: 100%;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  padding: 10px 12px;
+  color: var(--paper);
+  background: rgba(255, 255, 255, 0.02);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+  color-scheme: dark;
+}
+
+.admin-field textarea {
+  resize: vertical;
+}
+
+.admin-field--body textarea {
+  min-height: 460px;
+  tab-size: 2;
+}
+
+.admin-field input:focus,
+.admin-field textarea:focus {
+  border-color: transparent;
+  outline: 1px solid var(--amber);
+  outline-offset: 0;
+}
+
+.admin-field input[readonly] {
+  color: var(--muted);
+}
+
+.admin-field [aria-invalid="true"] {
+  border-color: rgba(248, 113, 113, 0.7);
+}
+
+.admin-field-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 170px;
+  gap: 16px;
+}
+
+.admin-field-hint {
+  color: var(--faint);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.admin-field-hint code {
+  color: var(--muted);
+}
+
+.admin-field-error,
+.admin-message--error {
+  color: #f87171;
+  font-size: 11px;
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-message {
+  min-height: 1.6em;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.admin-message--ok {
+  color: var(--amber);
+}
+
+@media (max-width: 900px) {
+  .post-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .post-editor-form {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .post-editor-preview {
+    position: static;
+    max-height: none;
+  }
+
+  .admin-field-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
