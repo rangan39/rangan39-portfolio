@@ -24,6 +24,13 @@ const JournalDocument = lazy(() =>
   ),
 );
 
+// Project pages bring the Markdown parser, so load them only when opened.
+const ProjectPageDocument = lazy(() =>
+  import("./documents/project-page-document").then(
+    ({ ProjectPageDocument: Component }) => ({ default: Component }),
+  ),
+);
+
 const indexHref = "/";
 
 function allEntriesOf(site: SiteContent) {
@@ -35,7 +42,7 @@ function allEntriesOf(site: SiteContent) {
 
 function findOpenableEntry(site: SiteContent, id: string) {
   return allEntriesOf(site).find(
-    (entry) => entry.id === id && entry.target.kind === "view",
+    (entry) => entry.id === id && entry.target.kind !== "link",
   );
 }
 
@@ -214,14 +221,23 @@ export function PortfolioExplorer({
             )}
           </div>
 
-          {activeEntry?.target.kind === "view" ? (
+          {activeEntry && activeEntry.target.kind !== "link" ? (
             <article className="document-view">
               <div
                 className={`document-body${
                   activeEntry.name.endsWith(".app") ? " document-body--app" : ""
                 }`}
               >
-                <EntryView view={activeEntry.target.view} about={about} />
+                {activeEntry.target.kind === "view" ? (
+                  <EntryView view={activeEntry.target.view} about={about} />
+                ) : (
+                  <Suspense fallback={<p className="document-lede">Loading…</p>}>
+                    <ProjectPageDocument
+                      pageId={activeEntry.target.pageId}
+                      eyebrow={activeEntry.name}
+                    />
+                  </Suspense>
+                )}
               </div>
             </article>
           ) : activeFolder ? (

@@ -18,9 +18,10 @@ type EntryRow = {
   path: string;
   mode: string;
   meta: string;
-  target_kind: "link" | "view";
+  target_kind: "link" | "view" | "page";
   href: string | null;
   view: ViewId | null;
+  page_id: string | null;
 };
 
 const postCountToken = "{posts}";
@@ -40,6 +41,9 @@ function toEntry(row: EntryRow, postCount: number): ExplorerEntry | null {
   if (row.target_kind === "view" && row.view) {
     return { ...common, target: { kind: "view", view: row.view } };
   }
+  if (row.target_kind === "page" && row.page_id) {
+    return { ...common, target: { kind: "page", pageId: row.page_id } };
+  }
   throw new Error(
     `Entry "${row.id}" has target_kind "${row.target_kind}" but no matching href/view. Fix the row in the entries table.`,
   );
@@ -55,7 +59,7 @@ export async function getPublishedSite(db: D1Database): Promise<SiteContent> {
       "SELECT id, name, meta FROM folders WHERE status = 'published' ORDER BY position",
     ),
     db.prepare(
-      "SELECT id, folder_id, name, path, mode, meta, target_kind, href, view FROM entries WHERE status = 'published' ORDER BY position",
+      "SELECT id, folder_id, name, path, mode, meta, target_kind, href, view, page_id FROM entries WHERE status = 'published' ORDER BY position",
     ),
     db.prepare(
       "SELECT slug, title, date, summary FROM journal_posts WHERE status = 'published' ORDER BY date DESC, slug",
@@ -169,4 +173,28 @@ export async function getContentCounts(db: D1Database): Promise<ContentCounts> {
       results[index].results[0] as { published: number; draft: number },
     ]),
   ) as ContentCounts;
+}
+
+/**
+ * A project page's Markdown, or null unless a published entry (in the root
+ * or a published folder) opens it. Drafts and unlisted pages look missing.
+ */
+export async function getPublishedProjectPage(
+  db: D1Database,
+  pageId: string,
+): Promise<ProsePage | null> {
+  const row = await db
+    .prepare(
+      `SELECT pages.title, pages.lede_markdown, pages.body_markdown
+       FROM pages
+       JOIN entries ON entries.page_id = pages.id AND entries.target_kind = 'page'
+       LEFT JOIN folders ON folders.id = entries.folder_id
+       WHERE pages.id = ? AND entries.status = 'published'
+         AND (entries.folder_id IS NULL OR folders.status = 'published')`,
+    )
+    .bind(pageId)
+    .first<{ title: string | null; lede_markdown: string; body_markdown: string }>();
+  return row
+    ? { title: row.title, ledeMarkdown: row.lede_markdown, bodyMarkdown: row.body_markdown }
+    : null;
 }

@@ -11,7 +11,9 @@ export type ViewId = "about" | "email" | "journal" | "quantumRng";
 
 export type EntryTarget =
   | { kind: "link"; href: string }
-  | { kind: "view"; view: ViewId };
+  | { kind: "view"; view: ViewId }
+  /** A Markdown page from the pages table, loaded when opened. */
+  | { kind: "page"; pageId: string };
 
 export type ExplorerEntry = {
   /** Also the URL hash that opens the entry, e.g. `#about`. */
@@ -43,8 +45,10 @@ export type EmailContact = {
   address: string;
 };
 
-/** Markdown for a prose view such as about.txt. */
+/** Markdown for a prose view such as about.txt or a project page. */
 export type ProsePage = {
+  /** Heading for project pages; about.txt has none. */
+  title?: string | null;
   ledeMarkdown: string;
   bodyMarkdown: string;
 };

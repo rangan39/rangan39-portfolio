@@ -15,13 +15,19 @@ export async function GET(request: Request, { params }: Context) {
   return page ? json({ page }) : problem(404, `There is no page called "${id}".`);
 }
 
-/** Saves a prose page from { ledeMarkdown, bodyMarkdown }. */
+/**
+ * Saves a prose page from { title, ledeMarkdown, bodyMarkdown }. Project
+ * pages (opened by a listing entry) need a title; about.txt has none.
+ */
 export async function PUT(request: Request, { params }: Context) {
   const write = await adminWriteOrResponse(request);
   if (write instanceof Response) return write;
 
   const { id } = await params;
-  const checked = validatePage(write.body);
+  const current = await getPageForAdmin(env.DB, id);
+  if (!current) return problem(404, `There is no page called "${id}".`);
+
+  const checked = validatePage(write.body, { project: current.isProjectPage });
   if (!checked.ok) return invalid(checked.errors);
 
   if (!(await updatePage(env.DB, id, checked.value))) {
