@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { AdminShell } from "../../../components/admin/admin-shell";
 import { ListingEditor } from "../../../components/admin/listing-editor";
 import { requireAdmin } from "../../../lib/auth/admin";
@@ -22,6 +23,12 @@ export default async function AdminListingPage() {
       footer={`${listing.entries.length} entries / ${listing.folders.length} folders / ${drafts} drafts · ${admin.email}`}
     >
       <article className="document-view">
+        <div className="admin-toolbar">
+          <p className="document-eyebrow admin-toolbar-title">listing / entries and folders</p>
+          <Link className="admin-button" href="/admin/listing/history">
+            change log
+          </Link>
+        </div>
         <ListingEditor initial={listing} />
       </article>
     </AdminShell>

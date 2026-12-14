@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { AdminShell } from "../../../components/admin/admin-shell";
 import { PageEditor } from "../../../components/admin/page-editor";
 import { requireAdmin } from "../../../lib/auth/admin";
-import { getPageForAdmin } from "../../../lib/content/site-admin-repository";
+import { getPageForAdmin, listPageRevisions } from "../../../lib/content/site-admin-repository";
 
 export const metadata: Metadata = {
   title: "about.txt · admin",
@@ -15,6 +15,7 @@ export default async function AdminAboutPage() {
   const admin = await requireAdmin();
   const page = await getPageForAdmin(env.DB, "about");
   if (!page) notFound();
+  const revisions = await listPageRevisions(env.DB, "about");
 
   return (
     <AdminShell
@@ -25,6 +26,7 @@ export default async function AdminAboutPage() {
     >
       <PageEditor
         pageId="about"
+        initialRevisions={revisions}
         eyebrow="about.txt"
         initial={{ title: null, ledeMarkdown: page.ledeMarkdown, bodyMarkdown: page.bodyMarkdown }}
       />

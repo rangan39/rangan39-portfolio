@@ -6,9 +6,19 @@ import { ProjectPageView } from "../documents/project-page-document";
 import { ProseDocument } from "../documents/prose-document";
 import { apiRequest } from "./api";
 import { InsertImageButton, insertAtCursor } from "./image-upload";
+import type { PageRevision, PageRevisionSummary } from "../../lib/content/site-admin-repository";
 
 type Notice = { kind: "idle" | "saving" | "ok" | "error"; text: string };
 type TextKey = "title" | "ledeMarkdown" | "bodyMarkdown";
+
+const reasonLabels: Record<PageRevisionSummary["reason"], string> = {
+  seeded: "imported",
+  created: "created",
+  saved: "saved",
+};
+
+/** Same text on server and client (no locale or timezone), so hydration matches. */
+const formatSavedAt = (savedAt: string) => `${savedAt.slice(0, 16).replace("T", " ")} UTC`;
 
 /**
  * Edits a prose page beside a preview of how it renders: about.txt, or a
@@ -18,18 +28,24 @@ export function PageEditor({
   pageId,
   eyebrow,
   initial,
+  initialRevisions = [],
   project = false,
 }: {
   pageId: string;
   eyebrow: string;
   initial: PageInput;
+  initialRevisions?: PageRevisionSummary[];
   project?: boolean;
 }) {
   const [page, setPage] = useState(initial);
   const [saved, setSaved] = useState(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<Notice>({ kind: "idle", text: "" });
-  const preview = useDeferredValue(page);
+  const [revisions, setRevisions] = useState(initialRevisions);
+  const [revisionsError, setRevisionsError] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<PageRevision | null>(null);
+  const deferredPage = useDeferredValue(page);
+  const preview: PageInput = viewing ?? deferredPage;
   const dirty =
     (page.title ?? "") !== (saved.title ?? "") ||
     page.ledeMarkdown !== saved.ledeMarkdown ||
@@ -66,11 +82,38 @@ export function PageEditor({
     }
     setPage(result.data.page);
     setSaved(result.data.page);
+    void refreshRevisions();
     setNotice({
       kind: "ok",
       text: project
         ? "Saved. Visitors see it once its listing entry is published."
         : "Saved. It's live on the site now.",
+    });
+  }
+
+  async function refreshRevisions() {
+    const result = await apiRequest<{ revisions: PageRevisionSummary[] }>("GET", `/api/admin/pages/${pageId}/revisions`);
+    if (result.ok) {
+      setRevisions(result.data.revisions);
+      setRevisionsError(null);
+    } else {
+      setRevisionsError(`Couldn't refresh the history: ${result.message} Reload to see the latest saves.`);
+    }
+  }
+
+  async function viewRevision(id: number) {
+    const result = await apiRequest<{ revision: PageRevision }>("GET", `/api/admin/pages/${pageId}/revisions/${id}`);
+    if (result.ok) setViewing(result.data.revision);
+    else setNotice({ kind: "error", text: `Couldn't open that revision: ${result.message}` });
+  }
+
+  function loadRevision(revision: PageRevision) {
+    setPage({ title: project ? revision.title : null, ledeMarkdown: revision.ledeMarkdown, bodyMarkdown: revision.bodyMarkdown });
+    setErrors({});
+    setViewing(null);
+    setNotice({
+      kind: "ok",
+      text: `Loaded the ${formatSavedAt(revision.savedAt)} version into the editor. Nothing changes on the site until you save.`,
     });
   }
 
@@ -192,10 +235,57 @@ export function PageEditor({
                 ? "Publish or hide this page from its entry in the listing."
                 : "This page has no drafts: saving publishes it.")}
         </p>
+
+        <details className="admin-history">
+          <summary>
+            history · {revisions.length} {revisions.length === 1 ? "save" : "saves"}
+          </summary>
+          {revisionsError ? <p className="admin-message admin-message--error">{revisionsError}</p> : null}
+          <ol className="admin-history-list">
+            {revisions.map((revision, index) => (
+              <li key={revision.id} className={viewing?.id === revision.id ? "is-viewing" : undefined}>
+                <span className="admin-history-time">{formatSavedAt(revision.savedAt)}</span>
+                <span className="admin-history-reason">
+                  {reasonLabels[revision.reason]}
+                  {index === 0 ? " · current" : ""}
+                </span>
+                <span className="admin-history-detail">
+                  {revision.savedBy === "seed" ? "from git" : revision.savedBy} ·{" "}
+                  {revision.bodyLength.toLocaleString("en-US")} chars
+                </span>
+                <button
+                  type="button"
+                  className="admin-button admin-button--small"
+                  onClick={() => void viewRevision(revision.id)}
+                  aria-label={`Preview the version saved ${formatSavedAt(revision.savedAt)}`}
+                >
+                  preview
+                </button>
+              </li>
+            ))}
+          </ol>
+        </details>
       </form>
 
       <section className="post-editor-preview" aria-label="Preview">
-        <p className="admin-preview-label">preview · as visitors will see it</p>
+        {viewing ? (
+          <div className="admin-revision-banner" role="status">
+            <span>
+              Viewing the {reasonLabels[viewing.reason]} version from {formatSavedAt(viewing.savedAt)}
+              {viewing.savedBy !== "seed" ? ` by ${viewing.savedBy}` : ""}.
+            </span>
+            <span className="admin-actions">
+              <button type="button" className="admin-button admin-button--primary" onClick={() => loadRevision(viewing)}>
+                load into editor
+              </button>
+              <button type="button" className="admin-button" onClick={() => setViewing(null)}>
+                back to current
+              </button>
+            </span>
+          </div>
+        ) : (
+          <p className="admin-preview-label">preview · as visitors will see it</p>
+        )}
         {!hasContent ? (
           <p className="admin-empty">The page will appear here as you write.</p>
         ) : project ? (
