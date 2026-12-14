@@ -2994,3 +2994,61 @@ button {
   flex-wrap: wrap;
   gap: 6px;
 }
+
+.admin-log {
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-log > li {
+  display: grid;
+  grid-template-columns: 150px 84px minmax(0, 1fr) auto;
+  gap: 4px 14px;
+  align-items: baseline;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.admin-log-action {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.admin-log-action--created { color: var(--amber); }
+.admin-log-action--deleted { color: #f87171; }
+
+.admin-log-target {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-log-by {
+  color: var(--faint);
+  font-size: 11px;
+}
+
+.admin-log-details {
+  grid-column: 3 / -1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+  .admin-log > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .admin-log-details {
+    grid-column: 1 / -1;
+  }
+}

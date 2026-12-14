@@ -12,7 +12,7 @@ export async function PUT(request: Request) {
   const checked = validateOrder(write.body);
   if (!checked.ok) return invalid(checked.errors);
 
-  const outcome = await reorder(env.DB, checked.value.scope, checked.value.ids);
+  const outcome = await reorder(env.DB, checked.value.scope, checked.value.ids, write.admin.email);
   if (outcome === "mismatch") {
     return problem(409, "The listing changed since you loaded it. Reload and try again.");
   }

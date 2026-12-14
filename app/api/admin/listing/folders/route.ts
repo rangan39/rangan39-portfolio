@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   const checked = validateFolder(write.body);
   if (!checked.ok) return invalid(checked.errors);
 
-  if ((await createFolder(env.DB, checked.value)) === "exists") {
+  if ((await createFolder(env.DB, checked.value, write.admin.email)) === "exists") {
     return invalid({ id: `"${checked.value.id}" is already taken. Pick another id.` });
   }
   console.info(`Admin ${write.admin.email} added folder "${checked.value.id}" (${checked.value.status}).`);
