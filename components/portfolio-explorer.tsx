@@ -14,8 +14,18 @@ import type {
   BlochSpherePhase,
   QubitBits,
 } from "./bloch-sphere";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Footprints,
+  Play,
+  RotateCcw,
+} from "lucide-react";
 import { PortfolioBackground } from "./portfolio-background";
 import { journalEntries } from "../lib/journal";
+import { latestQrngRun, qrngJournalSlug, type QrngRun } from "../lib/qrng";
 
 const JournalDocument = lazy(() =>
   import("./journal-document").then(({ JournalDocument: Component }) => ({
@@ -287,29 +297,153 @@ function LinkedInDocument() {
 type CopyStatus = "idle" | "copied" | "error";
 type EmailType = "personal" | "work";
 type QuantumPreviewPhase = BlochSpherePhase;
-const quantumProviders = [
-  { id: "ibm", name: "IBM Quantum Cloud" },
-  { id: "amazon-braket", name: "Amazon Braket" },
-  { id: "azure-quantum", name: "Azure Quantum" },
-] as const;
-type QuantumProviderId = (typeof quantumProviders)[number]["id"];
-const exampleBits: QubitBits = ["1", "0", "1", "1", "1", "0", "0", "1"];
+
+function formatRunDate(isoTimestamp: string) {
+  return new Date(isoTimestamp).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function toQubitBits(bitstring: string): QubitBits | null {
+  if (!/^[01]{8}$/.test(bitstring)) return null;
+  return bitstring.split("") as unknown as QubitBits;
+}
+
+// Inline link to an outside reference; opens in a new tab so visitors keep their place.
+function Ext({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a className="qrng-ref" href={href} target="_blank" rel="noreferrer">
+      {children}
+    </a>
+  );
+}
+
+const qrngJournalEntry = journalEntries.find(
+  (entry) => entry.slug === qrngJournalSlug,
+);
 
 function QuantumRngDocument() {
-  const [selectedProvider, setSelectedProvider] =
-    useState<QuantumProviderId>("ibm");
-  const [previewPhase, setPreviewPhase] =
-    useState<QuantumPreviewPhase>("idle");
+  const run = latestQrngRun;
+
+  return (
+    <>
+      <p className="document-eyebrow">project / quantum entropy</p>
+      <h2>Quantum RNG</h2>
+      <p className="document-lede">
+        Computers can&apos;t really pick a random number: they use{" "}
+        <Ext href="https://en.wikipedia.org/wiki/Pseudorandom_number_generator">formulas that only look random</Ext>.
+        A quantum computer can. Here&apos;s how, using real results from one
+        of <Ext href="https://www.ibm.com/quantum">IBM&apos;s machines</Ext>.
+      </p>
+      {run && run.bits === 8 && run.bitstrings.length > 0 ? (
+        <QuantumRngRun run={run} />
+      ) : (
+        <p className="qrng-preview-note">
+          No 8-qubit hardware run has been recorded yet. Run{" "}
+          <code>scripts/qrng/qrng.py --hardware --record</code> to add one.
+        </p>
+      )}
+    </>
+  );
+}
+
+type ReplayStep = {
+  phase: QuantumPreviewPhase;
+  revealedQubitCount: number;
+  title: string;
+  detail: string;
+};
+
+function buildStepSequence(bitstring: string): ReplayStep[] {
+  const measureSteps = [...bitstring].map((bit, position) => ({
+    phase: (position === 7 ? "complete" : "measurement") as QuantumPreviewPhase,
+    revealedQubitCount: position + 1,
+    // Bitstrings are most-significant first, so position 0 is qubit 7.
+    title: `Measure q${7 - position}`,
+    detail: `Its arrow snaps ${bit === "1" ? "down: it reads 1" : "up: it reads 0"}.`,
+  }));
+  return [
+    {
+      phase: "idle",
+      revealedQubitCount: 0,
+      title: "Start",
+      detail: "Every arrow points up: each qubit is a definite 0.",
+    },
+    {
+      phase: "hadamard",
+      revealedQubitCount: 0,
+      title: "Apply H",
+      detail: "The H gate tips each arrow from the top onto the equator.",
+    },
+    {
+      phase: "superposition",
+      revealedQubitCount: 0,
+      title: "Superposition",
+      detail: "On its side, each qubit has an exact 50/50 chance of 0 or 1. Drag to look around.",
+    },
+    ...measureSteps,
+  ];
+}
+
+function StepperBar({
+  steps,
+  index,
+  onChange,
+}: {
+  steps: ReplayStep[];
+  index: number;
+  onChange: (index: number) => void;
+}) {
+  const step = steps[index];
+  return (
+    <div className="qrng-stepper">
+      <button
+        type="button"
+        onClick={() => onChange(index - 1)}
+        disabled={index === 0}
+        aria-label="Previous step"
+      >
+        <ChevronLeft aria-hidden="true" size={16} strokeWidth={1.75} />
+      </button>
+      <div className="qrng-stepper-text" aria-live="polite">
+        <span>
+          {index + 1} / {steps.length} · {step.title}
+        </span>
+        <p>{step.detail}</p>
+      </div>
+      <button
+        type="button"
+        onClick={() => onChange(index + 1)}
+        disabled={index === steps.length - 1}
+        aria-label="Next step"
+      >
+        <ChevronRight aria-hidden="true" size={16} strokeWidth={1.75} />
+      </button>
+    </div>
+  );
+}
+
+const placeValues = [128, 64, 32, 16, 8, 4, 2, 1] as const;
+
+function QuantumRngRun({ run }: { run: QrngRun }) {
+  const [shotIndex, setShotIndex] = useState<number | null>(null);
+  const [phase, setPhase] = useState<QuantumPreviewPhase>("idle");
   const [revealedQubitCount, setRevealedQubitCount] = useState(0);
-  const [previewCopyStatus, setPreviewCopyStatus] =
-    useState<CopyStatus>("idle");
   const [BlochSphereView, setBlochSphereView] =
     useState<ComponentType<BlochSphereProps> | null>(null);
   const [sphereLoadError, setSphereLoadError] = useState(false);
-  const exampleBitstring = exampleBits.join("");
-  const exampleInteger = parseInt(exampleBitstring, 2);
-  const exampleHex = `0x${exampleInteger.toString(16).toUpperCase().padStart(2, "0")}`;
-  const isPreviewComplete = previewPhase === "complete";
+  const [isStepMode, setIsStepMode] = useState(false);
+  const [stepIndex, setStepIndex] = useState(0);
+
+  const shotBitstring = run.bitstrings[shotIndex ?? 0];
+  const shotBits = toQubitBits(shotBitstring) ?? toQubitBits("00000000")!;
+  const isLanded = phase === "complete" && shotIndex !== null;
+  const isFlipping = phase !== "idle" && phase !== "complete";
+  const shotInteger = parseInt(shotBitstring, 2);
+  const runDate = formatRunDate(run.recordedAt);
 
   useEffect(() => {
     let active = true;
@@ -328,254 +462,260 @@ function QuantumRngDocument() {
   }, []);
 
   useEffect(() => {
-    if (previewPhase === "idle" || previewPhase === "complete") return;
+    // In step mode the visitor advances the stages, so nothing runs on a timer.
+    if (isStepMode || phase === "idle" || phase === "complete") return;
 
-    if (previewPhase === "measurement") {
+    if (phase === "measurement") {
       const nextRevealedCount = revealedQubitCount + 1;
-      const timeout = window.setTimeout(
-        () => {
-          setRevealedQubitCount(nextRevealedCount);
-          if (nextRevealedCount === exampleBits.length) {
-            setPreviewPhase("complete");
-          }
-        },
-        110,
-      );
+      const timeout = window.setTimeout(() => {
+        setRevealedQubitCount(nextRevealedCount);
+        if (nextRevealedCount === shotBits.length) setPhase("complete");
+      }, 140);
       return () => window.clearTimeout(timeout);
     }
 
-    const nextPhase =
-      previewPhase === "hadamard" ? "superposition" : "measurement";
+    const nextPhase = phase === "hadamard" ? "superposition" : "measurement";
     const timeout = window.setTimeout(
-      () => setPreviewPhase(nextPhase),
-      previewPhase === "hadamard" ? 850 : 1500,
+      () => setPhase(nextPhase),
+      phase === "hadamard" ? 850 : 1300,
     );
     return () => window.clearTimeout(timeout);
-  }, [previewPhase, revealedQubitCount]);
+  }, [isStepMode, phase, revealedQubitCount, shotBits.length]);
 
-  const stages: {
-    phase: QuantumPreviewPhase;
-    label: string;
-    title: string;
-    description: string;
-  }[] = [
-    {
-      phase: "idle",
-      label: "01 · initialize",
-      title: "Ground state |0⟩",
-      description: "Qubits prepared at north pole",
-    },
-    {
-      phase: "hadamard",
-      label: "02 · gate pulse",
-      title: "Hadamard (H)",
-      description: "Rotating vectors to equator |+⟩",
-    },
-    {
-      phase: "superposition",
-      label: "03 · execution preview",
-      title: "Superposition",
-      description: "Illustrative state; no QPU job",
-    },
-    {
-      phase: "measurement",
-      label: "04 · readout",
-      title: "Wavefunction collapse",
-      description: "Example bits revealed",
-    },
-  ];
-  const activeStageIndex = {
-    idle: 0,
-    hadamard: 1,
-    superposition: 2,
-    measurement: 3,
-    complete: 3,
-  }[previewPhase];
-  const previewDescription = {
-    idle: "Preview ready. No quantum job has been submitted.",
-    hadamard: "Illustrating Hadamard gates across eight qubits.",
-    superposition: "Showing an illustrative superposition. No job is running.",
-    measurement: "Revealing example bits, not quantum measurement results.",
-    complete: "Preview complete. The displayed bitstring is illustrative only.",
-  }[previewPhase];
-  const previewStatus = {
-    idle: "STATUS: IDLE",
-    hadamard: "STATUS: APPLYING H",
-    superposition: "STATUS: SUPERPOSITION PREVIEW",
-    measurement: "STATUS: READOUT PREVIEW",
-    complete: "STATUS: ILLUSTRATIVE READOUT",
-  }[previewPhase];
-  const previewStatusDescription = {
-    idle: "Ready to preview the circuit lifecycle.",
-    hadamard: "Applying Hadamard gates in the visualization.",
-    superposition: "Illustrative equal-amplitude state; no QPU job is queued.",
-    measurement: "Showing a fixed example bitstring, not a measured result.",
-    complete: "Example readout complete. No quantum sample was generated.",
-  }[previewPhase];
+  const flipStatus = {
+    idle: "All 8 arrows point up: every qubit is a definite 0.",
+    hadamard: "Applying the H gate: tipping each arrow onto its side…",
+    superposition: "Each qubit now has an equal chance of 0 or 1.",
+    measurement: "Measuring: each arrow snaps up (0) or down (1)…",
+    complete: "Measured. Every bit came from a real quantum computer, ibm_fez.",
+  }[phase];
+
+  const stepSequence = buildStepSequence(shotBitstring);
+  const goToStep = (index: number) => {
+    const step = stepSequence[index];
+    setStepIndex(index);
+    setPhase(step.phase);
+    setRevealedQubitCount(step.revealedQubitCount);
+  };
+  // Chooses which recorded result to show; the bits themselves were measured
+  // on hardware, not generated here.
+  const pickRecordedShot = () =>
+    setShotIndex(Math.floor(Math.random() * run.bitstrings.length));
+
+  const isPlaying = isFlipping && !isStepMode;
+  const resetToStart = () => {
+    setPhase("idle");
+    setRevealedQubitCount(0);
+    setStepIndex(0);
+  };
+  const startPlaying = () => {
+    setIsStepMode(false);
+    pickRecordedShot();
+    setStepIndex(0);
+    setRevealedQubitCount(0);
+    setPhase("hadamard");
+  };
+  // Switching into step mode always starts over from all-zero qubits with a
+  // fresh recorded result, so the visitor walks through it from the start.
+  const startStepping = () => {
+    setIsStepMode(true);
+    pickRecordedShot();
+    resetToStart();
+  };
+
+  const modeSwitch = (
+    <div className="qrng-mode" role="group" aria-label="Replay a result">
+      <button
+        type="button"
+        aria-pressed={!isStepMode}
+        className={!isStepMode ? "is-active" : undefined}
+        onClick={startPlaying}
+        disabled={isPlaying}
+      >
+        <Play aria-hidden="true" size={13} strokeWidth={1.75} />
+        {isPlaying ? "playing…" : "play"}
+      </button>
+      <button
+        type="button"
+        aria-pressed={isStepMode}
+        className={isStepMode ? "is-active" : undefined}
+        onClick={startStepping}
+      >
+        <Footprints aria-hidden="true" size={13} strokeWidth={1.75} />
+        step through
+      </button>
+    </div>
+  );
+
+  const measureButton = (
+    <button
+      type="button"
+      className="qrng-flip-button"
+      onClick={resetToStart}
+      disabled={phase === "idle"}
+    >
+      <RotateCcw aria-hidden="true" size={15} strokeWidth={1.75} />
+      reset
+    </button>
+  );
+
+  const isBitShown = (position: number) =>
+    isLanded || (phase === "measurement" && position < revealedQubitCount);
+  const litValues = placeValues.filter(
+    (_, position) => isLanded && shotBitstring[position] === "1",
+  );
 
   return (
-    <>
-      <p className="document-eyebrow">project / quantum entropy</p>
-      <h2>Quantum RNG</h2>
-      <p className="document-lede">
-        A prototype for generating random numbers from quantum measurements.
-      </p>
-      <section
-        className="qrng-preview"
-        aria-label="Quantum circuit lifecycle preview"
-      >
-        <div className="qrng-preview-heading">
+    <div className="qrng-story">
+      <section className="qrng-step" aria-labelledby="qrng-step-circuit">
+        <div className="qrng-step-heading">
+          <span className="qrng-step-number">step 01</span>
           <div>
-            <p className="qrng-label">circuit visualization</p>
-            <h3>Eight qubits, one value</h3>
-          </div>
-          <div className="qrng-preview-actions">
-            <div className="qrng-provider-field">
-              <label className="qrng-label" htmlFor="qrng-provider">
-                provider
-              </label>
-              <select
-                className="qrng-provider-select"
-                id="qrng-provider"
-                value={selectedProvider}
-                onChange={(event) => {
-                  const provider = quantumProviders.find(
-                    ({ id }) => id === event.currentTarget.value,
-                  );
-                  if (provider) setSelectedProvider(provider.id);
-                }}
-              >
-                {quantumProviders.map((provider) => (
-                  <option key={provider.id} value={provider.id}>
-                    {provider.name}
-                  </option>
-                ))}
-              </select>
-              <span className="qrng-status">
-                <i aria-hidden="true" />
-                not connected
-              </span>
-            </div>
-            <button
-              type="button"
-              className="qrng-preview-button"
-              onClick={() => {
-                setRevealedQubitCount(0);
-                setPreviewCopyStatus("idle");
-                setPreviewPhase("hadamard");
-              }}
-              disabled={
-                previewPhase !== "idle" && previewPhase !== "complete"
-              }
-              aria-describedby="qrng-preview-note"
-            >
-              {previewPhase === "complete"
-                ? "replay preview"
-                : previewPhase === "idle"
-                  ? "preview lifecycle"
-                  : "preview running"}
-              <span aria-hidden="true">↻</span>
-            </button>
+            <h3 id="qrng-step-circuit">Design the Circuit</h3>
+            <p>
+              A quantum program is called a{" "}
+              <strong><Ext href="https://en.wikipedia.org/wiki/Quantum_circuit">circuit</Ext></strong>. Read it left to
+              right, like time passing. Each line is one{" "}
+              <Ext href="https://en.wikipedia.org/wiki/Qubit">qubit</Ext>, and every qubit starts at 0. It goes
+              through an{" "}
+              <strong><Ext href="https://en.wikipedia.org/wiki/Quantum_logic_gate#Hadamard_gate">H gate</Ext></strong>,
+              which puts it in a 50/50{" "}
+              <Ext href="https://en.wikipedia.org/wiki/Quantum_superposition">superposition</Ext>, and then a{" "}
+              <Ext href="https://en.wikipedia.org/wiki/Measurement_in_quantum_mechanics">measurement</Ext> (the meter
+              symbol), which turns it into a plain 0 or 1. The
+              qubits never interact, so this is eight separate measurements
+              that together make one 8-bit number. The dashed line is just a
+              divider; it doesn&apos;t do anything.
+            </p>
           </div>
         </div>
-        <section className="qrng-output" aria-label="Final number preview">
-          <div className="qrng-output-heading">
-            <div>
-              <p className="qrng-label">output / preview only</p>
-              <p className="qrng-output-caption">
-                {isPreviewComplete
-                  ? "Fixed illustrative value — not quantum output."
-                  : "Complete the lifecycle preview to reveal an example value."}
-              </p>
-            </div>
-            <button
-              type="button"
-              className="qrng-copy"
-              disabled={!isPreviewComplete}
-              onClick={async () => {
-                const copied = await copyTextToClipboard(
-                  String(exampleInteger),
-                );
-                setPreviewCopyStatus(copied ? "copied" : "error");
-              }}
-            >
-              {copyButtonLabel(previewCopyStatus, "copy preview integer")}
-            </button>
-          </div>
-          <div className="qrng-result-grid">
-            <div className="qrng-result-card">
-              <span>base-10 integer</span>
-              <strong className="qrng-result-decimal">
-                {isPreviewComplete ? exampleInteger : "—"}
-              </strong>
-              <small>Range: 0–255</small>
-            </div>
-            <div className="qrng-result-card">
-              <span>raw bitstring (MSB→LSB)</span>
-              <strong className="qrng-result-binary">
-                {isPreviewComplete ? exampleBitstring : "--------"}
-              </strong>
-              <small>1 shot · 8 bits</small>
-            </div>
-            <div className="qrng-result-card">
-              <span>hexadecimal</span>
-              <strong className="qrng-result-hex">
-                {isPreviewComplete ? exampleHex : "0x—"}
-              </strong>
-              <small>1 byte</small>
-            </div>
-          </div>
-          <span className="sr-only" aria-live="polite">
-            {previewCopyStatus === "copied"
-              ? "Example integer copied to clipboard."
-              : previewCopyStatus === "error"
-                ? "Couldn't copy the example integer."
-                : ""}
-          </span>
-        </section>
-        <div className="qrng-preview-status">
+        <QuantumCircuitDiagram
+          phase={phase}
+          bitstring={shotBitstring}
+          isBitShown={isBitShown}
+        />
+      </section>
+
+      <section className="qrng-step" aria-labelledby="qrng-step-hardware">
+        <div className="qrng-step-heading">
+          <span className="qrng-step-number">step 02</span>
           <div>
-            <span className="qrng-preview-badge">{previewStatus}</span>
-            <span className="qrng-preview-status-description">
-              {previewStatusDescription}
+            <h3 id="qrng-step-hardware">Run It on Real Hardware</h3>
+            <p>
+              The circuit is written in{" "}
+              <strong><Ext href="https://www.ibm.com/quantum/qiskit">Qiskit</Ext></strong>,
+              IBM&apos;s Python toolkit for quantum computers. Three lines build it; three
+              more send it to a real machine. The quantum computer ran it once,
+              on one day, and this page replays those results. Nothing on this
+              page is live.
+            </p>
+          </div>
+        </div>
+        <pre className="qrng-code">
+          <code>
+            <span className="qrng-code-comment"># build the circuit</span>
+            {"\n"}circuit = QuantumCircuit(8)
+            {"\n"}circuit.h(range(8))
+            {"\n"}circuit.measure_all()
+            {"\n\n"}
+            <span className="qrng-code-comment">
+              # send it to the least busy real IBM machine
             </span>
-          </div>
-          <span className="qrng-circuit-expression">
-            Circuit: |0⟩ → [H] → [M]
-          </span>
-        </div>
-        <ol className="qrng-stage-grid" aria-label="Circuit stages">
-          {stages.map((stage, index) => (
-            <li
-              className={`qrng-stage ${
-                index === activeStageIndex
-                  ? "is-active"
-                  : index < activeStageIndex
-                    ? "is-complete"
-                    : ""
-              }`}
-              key={stage.phase}
-              aria-current={index === activeStageIndex ? "step" : undefined}
-            >
-              <span>{stage.label}</span>
-              <strong>{stage.title}</strong>
-              <small>{stage.description}</small>
+            {"\n"}backend = service.least_busy(simulator=False)
+            {"\n"}compiled = generate_preset_pass_manager(backend=backend).run(circuit)
+            {"\n"}job = SamplerV2(mode=backend).run([compiled], shots=
+            {run.shots})
+          </code>
+        </pre>
+        <ol className="qrng-pipeline" aria-label="What happens to the circuit">
+          {hardwarePipeline(run).map(({ label, description }, index) => (
+            <li key={label}>
+              <span>{String(index + 1).padStart(2, "0")}</span>
+              <strong>{label}</strong>
+              <small>{description}</small>
             </li>
           ))}
         </ol>
+        <dl className="qrng-receipt">
+          <div>
+            <dt>machine</dt>
+            <dd>
+              IBM Quantum ·{" "}
+              <Ext href="https://quantum.cloud.ibm.com/docs/en/ibm-quantum-compute/processor-types">
+                {run.backend}
+              </Ext>
+            </dd>
+          </div>
+          <div>
+            <dt>job id</dt>
+            <dd>{run.jobId}</dd>
+          </div>
+          <div>
+            <dt>ran on</dt>
+            <dd>{runDate}</dd>
+          </div>
+          <div>
+            <dt>runs</dt>
+            <dd>{run.shots.toLocaleString("en-US")}</dd>
+          </div>
+        </dl>
+        <p className="qrng-preview-note">
+          Full script:{" "}
+          <a
+            href="https://github.com/rangan39/rangan39-portfolio/blob/main/scripts/qrng/qrng.py"
+            target="_blank"
+            rel="noreferrer"
+          >
+            scripts/qrng/qrng.py
+          </a>
+        </p>
+      </section>
+
+      <section className="qrng-step" aria-labelledby="qrng-step-flip">
+        <div className="qrng-step-heading">
+          <span className="qrng-step-number">step 03</span>
+          <div>
+            <h3 id="qrng-step-flip">Replay a Result</h3>
+            <p>
+              Pick one of the {run.shots.toLocaleString("en-US")} results{" "}
+              {run.backend} recorded and watch how it came out. A qubit is the
+              quantum version of a bit. Each arrow below is one qubit, drawn
+              on a <Ext href="https://en.wikipedia.org/wiki/Bloch_sphere">Bloch sphere</Ext>: pointing up means 0,
+              pointing down means 1. A gate called{" "}
+              <strong>H</strong> tips the arrow onto its side, where it&apos;s
+              genuinely undecided, with an exact 50/50 chance of either.
+              Measuring it makes it snap up or down, and nothing decides which
+              until that moment.
+            </p>
+          </div>
+        </div>
+        <span className="sr-only" aria-live="polite">
+          {flipStatus}
+        </span>
         {BlochSphereView ? (
           <BlochSphereView
-            phase={previewPhase}
-            bits={exampleBits}
+            phase={phase}
+            bits={shotBits}
             revealedQubitCount={revealedQubitCount}
+            headerStart={modeSwitch}
+            headerAction={measureButton}
+            toolbar={
+              isStepMode ? (
+                <StepperBar
+                  steps={stepSequence}
+                  index={stepIndex}
+                  onChange={goToStep}
+                />
+              ) : null
+            }
           />
         ) : (
           <figure className="qrng-bloch-card">
             <div className="qrng-bloch-heading">
               <div>
-                <span className="qrng-bloch-kicker">qubit register</span>
-                <strong>Eight qubits · one sphere each</strong>
+                <span className="qrng-bloch-kicker">8 qubits</span>
               </div>
+              {measureButton}
             </div>
             <div className="qrng-bloch-plot-wrap">
               <span
@@ -589,27 +729,354 @@ function QuantumRngDocument() {
                   : "Loading 3D visualization…"}
               </span>
             </div>
-            <figcaption className="qrng-bloch-caption">
-              <span>North: |0⟩ · South: |1⟩</span>
-              <a
-                href="https://github.com/kherb27/Blochy"
-                target="_blank"
-                rel="noreferrer"
-              >
-                based on Blochy (MIT)
-              </a>
-            </figcaption>
           </figure>
         )}
-        <p className="qrng-preview-note" id="qrng-preview-note">
-          This is a fixed example bitstring for animation only. It does not
-          submit a quantum job or generate entropy.
+        <div className="qrng-read">
+          <p className="qrng-label">reading the result</p>
+          <p className="qrng-read-text">
+            This is <Ext href="https://en.wikipedia.org/wiki/Binary_number">binary</Ext>: each position is worth
+            double the one to its right. Add up the
+            positions that came out 1, and the eight bits become one number
+            from 0 to 255.
+          </p>
+        <div className="qrng-decode" aria-label="Bits, place values and total">
+          <div className="qrng-decode-row qrng-decode-qubits" aria-hidden="true">
+            <span>qubit</span>
+            {placeValues.map((value, position) => (
+              <span key={value}>q{7 - position}</span>
+            ))}
+            <span />
+          </div>
+          <div className="qrng-decode-row qrng-decode-bits">
+            <span>bit</span>
+            {placeValues.map((value, position) => {
+              const shown = isBitShown(position);
+              const bit = shotBitstring[position];
+              return (
+                <strong
+                  key={value}
+                  className={shown ? (bit === "1" ? "is-one" : "is-zero") : undefined}
+                >
+                  {shown ? bit : "·"}
+                </strong>
+              );
+            })}
+            <span />
+          </div>
+          <div className="qrng-decode-row qrng-decode-values">
+            <span>worth</span>
+            {placeValues.map((value, position) => {
+              const lit = isBitShown(position) && shotBitstring[position] === "1";
+              return (
+                <span key={value} className={lit ? "is-lit" : undefined}>
+                  {value}
+                </span>
+              );
+            })}
+            <span className="qrng-decode-total-label">total</span>
+          </div>
+          <div className="qrng-decode-row qrng-decode-sum">
+            <span>adds</span>
+            {placeValues.map((value, position) => {
+              const shown = isBitShown(position);
+              const lit = shown && shotBitstring[position] === "1";
+              return (
+                <span key={value} className={lit ? "is-lit" : undefined}>
+                  {lit ? `+${value}` : shown ? "—" : ""}
+                </span>
+              );
+            })}
+            <strong className="qrng-decode-total" aria-live="polite">
+              {isLanded ? shotInteger : "—"}
+            </strong>
+          </div>
+        </div>
+        <p className="qrng-sum">
+          {isLanded
+            ? litValues.length > 1
+              ? `${litValues.join(" + ")} = ${shotInteger}`
+              : litValues.length === 1
+                ? `Only one position is 1, so the number is ${shotInteger}.`
+                : "No positions are 1, so the number is 0."
+            : "Press play or step through to see a result's number."}
         </p>
-        <span className="sr-only" aria-live="polite">
-          {previewDescription}
-        </span>
+        </div>
       </section>
-    </>
+
+      <section className="qrng-step" aria-labelledby="qrng-step-check">
+        <div className="qrng-step-heading">
+          <span className="qrng-step-number">step 04</span>
+          <div>
+            <h3 id="qrng-step-check">Check: Is It Actually Fair?</h3>
+            <p>
+              One number can&apos;t prove anything, so I ran the circuit{" "}
+              {run.shots.toLocaleString("en-US")} times on {run.backend}. A
+              fair coin should come up 1 about half the time, give or take a
+              little luck. The shaded band is that normal range of luck: two{" "}
+              <Ext href="https://en.wikipedia.org/wiki/Standard_deviation">standard deviations</Ext> either side of
+              50%.
+            </p>
+          </div>
+        </div>
+        <QubitFairnessChart run={run} />
+        <p className="qrng-check-note">
+          A second test, the{" "}
+          <Ext href="https://en.wikipedia.org/wiki/Pearson%27s_chi-squared_test">chi-squared test</Ext>, looks at
+          whole numbers instead of single qubits: across
+          all 256 possible values, did each come up about equally often? It
+          scored {run.stats.chiSquared}, where a perfectly fair generator
+          averages {run.stats.degreesOfFreedom}, so the numbers as a whole look
+          random. That test is too coarse to notice one slightly tilted qubit,
+          which is why the chart above checks each qubit on its own.
+        </p>
+      </section>
+
+      <footer className="qrng-footer">
+        <a className="qrng-footer-card" href={`#journal/${qrngJournalSlug}`}>
+          <span className="qrng-label">journal · the full story</span>
+          <strong>{qrngJournalEntry?.title ?? "Read the write-up"}</strong>
+          {qrngJournalEntry && <p>{qrngJournalEntry.summary}</p>}
+          <span className="qrng-footer-cta">
+            read the write-up
+            <ArrowRight aria-hidden="true" size={14} strokeWidth={1.75} />
+          </span>
+        </a>
+        <a
+          className="qrng-footer-card is-secondary"
+          href="https://github.com/rangan39/rangan39-portfolio/blob/main/scripts/qrng/qrng.py"
+          target="_blank"
+          rel="noreferrer"
+        >
+          <span className="qrng-label">code</span>
+          <strong>scripts/qrng/qrng.py</strong>
+          <p>The Qiskit script that ran the circuit and recorded these results.</p>
+          <span className="qrng-footer-cta">
+            view on github
+            <ArrowUpRight aria-hidden="true" size={14} strokeWidth={1.75} />
+          </span>
+        </a>
+      </footer>
+    </div>
+  );
+}
+
+function hardwarePipeline(run: QrngRun) {
+  return [
+    { label: "Write", description: "Build the circuit in Python" },
+    {
+      label: "Compile",
+      description: `Rewrite it for the chip's own gates and wiring (depth ${run.transpiledDepth})`,
+    },
+    { label: "Queue", description: "Wait in line at IBM's data center" },
+    {
+      label: "Run",
+      description: `Execute it ${run.shots.toLocaleString("en-US")} times on ${run.backend}`,
+    },
+    { label: "Record", description: "Save every result for this page" },
+  ];
+}
+
+const circuitRowGap = 34;
+const circuitTop = 24;
+const circuitColumns = { label: 8, start: 78, hadamard: 160, barrier: 230, measure: 310, end: 520 };
+
+function QuantumCircuitDiagram({
+  phase,
+  bitstring,
+  isBitShown,
+}: {
+  phase: QuantumPreviewPhase;
+  bitstring: string;
+  isBitShown: (position: number) => boolean;
+}) {
+  const qubits = [0, 1, 2, 3, 4, 5, 6, 7];
+  const height = circuitTop + qubits.length * circuitRowGap + 46;
+  const classicalY = circuitTop + qubits.length * circuitRowGap + 10;
+  const hadamardActive = phase === "hadamard" || phase === "superposition";
+  const measureActive = phase === "measurement";
+
+  return (
+    <figure className="qrng-circuit">
+      <svg
+        viewBox={`0 0 560 ${height}`}
+        role="img"
+        aria-label="Circuit: each of 8 qubits starts at 0, goes through an H gate, then is measured into one of 8 classical bits."
+      >
+        <rect
+          className={`qrng-circuit-highlight${hadamardActive ? " is-active" : ""}`}
+          x={circuitColumns.hadamard - 24}
+          y={circuitTop - 18}
+          width={48}
+          height={qubits.length * circuitRowGap + 4}
+        />
+        <rect
+          className={`qrng-circuit-highlight${measureActive ? " is-active" : ""}`}
+          x={circuitColumns.measure - 24}
+          y={circuitTop - 18}
+          width={48}
+          height={qubits.length * circuitRowGap + 4}
+        />
+        {qubits.map((qubit) => {
+          const y = circuitTop + qubit * circuitRowGap;
+          // Bitstrings are most-significant first, so qubit 0 is the last character.
+          const position = 7 - qubit;
+          const shown = isBitShown(position);
+          return (
+            <g key={qubit}>
+              <text className="qrng-circuit-label" x={circuitColumns.label} y={y + 4}>
+                q[{qubit}]
+              </text>
+              <text className="qrng-circuit-ket" x={circuitColumns.start - 30} y={y + 4}>
+                |0⟩
+              </text>
+              <line className="qrng-circuit-wire" x1={circuitColumns.start} x2={circuitColumns.measure + 14} y1={y} y2={y} />
+              <rect className="qrng-circuit-gate" x={circuitColumns.hadamard - 13} y={y - 13} width={26} height={26} />
+              <text className="qrng-circuit-gate-text" x={circuitColumns.hadamard} y={y + 4}>
+                H
+              </text>
+              <rect className="qrng-circuit-gate is-measure" x={circuitColumns.measure - 13} y={y - 13} width={26} height={26} />
+              <path
+                className="qrng-circuit-meter"
+                d={`M ${circuitColumns.measure - 8} ${y + 5} A 8 8 0 0 1 ${circuitColumns.measure + 8} ${y + 5} M ${circuitColumns.measure} ${y + 5} L ${circuitColumns.measure + 6} ${y - 6}`}
+              />
+              <line
+                className="qrng-circuit-classical"
+                x1={circuitColumns.measure + 13}
+                x2={circuitColumns.end - 40}
+                y1={y}
+                y2={y}
+              />
+              <text className="qrng-circuit-result-label" x={circuitColumns.end - 32} y={y + 4}>
+                bit {qubit}
+              </text>
+              <text
+                className={`qrng-circuit-result${
+                  shown ? (bitstring[position] === "1" ? " is-one" : " is-zero") : ""
+                }`}
+                x={circuitColumns.end + 22}
+                y={y + 4}
+              >
+                {shown ? bitstring[position] : "·"}
+              </text>
+            </g>
+          );
+        })}
+        <line
+          className="qrng-circuit-barrier"
+          x1={circuitColumns.barrier}
+          x2={circuitColumns.barrier}
+          y1={circuitTop - 16}
+          y2={circuitTop + 7 * circuitRowGap + 16}
+        />
+        <text className="qrng-circuit-column" x={circuitColumns.start - 30} y={classicalY + 14}>
+          start
+        </text>
+        <text className="qrng-circuit-column" x={circuitColumns.hadamard} y={classicalY + 14} textAnchor="middle">
+          ① H gate
+        </text>
+        <text className="qrng-circuit-column" x={circuitColumns.measure} y={classicalY + 14} textAnchor="middle">
+          ② measure
+        </text>
+        <text className="qrng-circuit-column" x={circuitColumns.end - 32} y={classicalY + 14}>
+          ③ result
+        </text>
+      </svg>
+    </figure>
+  );
+}
+
+// Visible range of the chart, as a share of 1s. Real deviations are a few
+// percent, so a 0–100% scale would make every bar look identical.
+const chartMin = 0.45;
+const chartMax = 0.55;
+const toChartPercent = (fraction: number) =>
+  ((Math.min(Math.max(fraction, chartMin), chartMax) - chartMin) /
+    (chartMax - chartMin)) *
+  100;
+
+function QubitFairnessChart({ run }: { run: QrngRun }) {
+  const { onesFractionByQubit, fairCoinStdError } = run.stats;
+  // Two standard errors either side of 50% covers ~95% of fair-coin luck.
+  const bandLow = toChartPercent(0.5 - 2 * fairCoinStdError);
+  const bandHigh = toChartPercent(0.5 + 2 * fairCoinStdError);
+  const middle = toChartPercent(0.5);
+  const qubits = onesFractionByQubit.map((fraction, qubit) => ({
+    qubit,
+    fraction,
+    sigmas: (fraction - 0.5) / fairCoinStdError,
+  }));
+  const mostBiased = qubits.reduce((worst, current) =>
+    Math.abs(current.sigmas) > Math.abs(worst.sigmas) ? current : worst,
+  );
+  const hasOutlier = Math.abs(mostBiased.sigmas) > 3;
+  const otherOutside = qubits
+    .filter(
+      ({ qubit, sigmas }) => qubit !== mostBiased.qubit && Math.abs(sigmas) > 2,
+    )
+    .map(({ qubit }) => qubit);
+
+  return (
+    <figure className="qrng-fairness">
+      <div className="qrng-fairness-axis" aria-hidden="true">
+        <span />
+        <span className="qrng-fairness-scale">
+          <span style={{ left: "0%" }}>45%</span>
+          <span style={{ left: `${middle}%` }}>50%</span>
+          <span style={{ left: "100%" }}>55%</span>
+        </span>
+        <span />
+      </div>
+      <ol>
+        {qubits.map(({ qubit, fraction, sigmas }) => {
+          const isOutside = Math.abs(sigmas) > 2;
+          const position = toChartPercent(fraction);
+          return (
+            <li
+              key={qubit}
+              className={isOutside ? "is-outside" : undefined}
+              aria-label={`Qubit ${qubit}: ${(fraction * 100).toFixed(1)}% ones, ${
+                isOutside ? "outside" : "within"
+              } the normal range of luck`}
+            >
+              <span>qubit {qubit}</span>
+              <span className="qrng-fairness-track" aria-hidden="true">
+                <span
+                  className="qrng-fairness-band"
+                  style={{ left: `${bandLow}%`, width: `${bandHigh - bandLow}%` }}
+                />
+                <span
+                  className="qrng-fairness-mid"
+                  style={{ left: `${middle}%` }}
+                />
+                <span
+                  className="qrng-fairness-dot"
+                  style={{ left: `${position}%` }}
+                />
+              </span>
+              <strong>{(fraction * 100).toFixed(1)}%</strong>
+            </li>
+          );
+        })}
+      </ol>
+      <figcaption>
+        {hasOutlier ? (
+          <>
+            Most qubits land inside the band, like fair coins.{" "}
+            <strong>Qubit {mostBiased.qubit}</strong> came out 1{" "}
+            {(mostBiased.fraction * 100).toFixed(1)}% of the time, far enough
+            from 50% that luck is very unlikely to explain it. It&apos;s a sign
+            of small imperfections in the hardware.{" "}
+            {otherOutside.length > 0 &&
+              `Qubit ${otherOutside.join(" and ")} ${
+                otherOutside.length === 1 ? "also sits" : "also sit"
+              } just outside the band. `}
+            <a href={`#journal/${qrngJournalSlug}`}>Why does this happen? →</a>
+          </>
+        ) : (
+          "Every qubit lands inside the band, just like a fair coin would."
+        )}
+      </figcaption>
+    </figure>
   );
 }
 

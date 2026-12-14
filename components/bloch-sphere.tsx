@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import * as THREE from "three";
@@ -28,12 +28,19 @@ export type BlochSphereProps = {
   phase: BlochSpherePhase;
   bits: QubitBits;
   revealedQubitCount: number;
+  /** Rendered at the right of the header, e.g. the button that runs the circuit. */
+  headerAction?: ReactNode;
+  /** Rendered at the left of the header in place of the default label. */
+  headerStart?: ReactNode;
+  /** Rendered between the header and the spheres, e.g. step-by-step controls. */
+  toolbar?: ReactNode;
 };
 
 type Vector = readonly [number, number, number];
 type QubitState = { vector: Vector; label: string; color: string };
 
 const sphereRadius = 0.72;
+const arrowHeadLength = 0.16;
 
 function getQubitPosition(index: number, compact: boolean) {
   const columns = compact ? 2 : 4;
@@ -162,14 +169,16 @@ function HadamardPath() {
       );
     }
 
-    const geometry = new THREE.BufferGeometry().setFromPoints(points);
-    const material = new THREE.LineBasicMaterial({
+    // WebGL ignores line widths above 1px, so draw the path as a thin tube.
+    const curve = new THREE.CatmullRomCurve3(points);
+    const geometry = new THREE.TubeGeometry(curve, 64, 0.022, 8, false);
+    const material = new THREE.MeshBasicMaterial({
       color: "#ffb000",
       transparent: true,
-      opacity: 0.65,
+      opacity: 0.85,
     });
 
-    return new THREE.Line(geometry, material);
+    return new THREE.Mesh(geometry, material);
   }, []);
 
   useEffect(
@@ -291,16 +300,23 @@ function QubitSphere({
         <HadamardPath />
       )}
       <group ref={arrow}>
-        <mesh position={[0, sphereRadius * 0.38, 0]}>
-          <cylinderGeometry args={[0.018, 0.018, sphereRadius * 0.68, 8]} />
+        {/* A pure state is a unit vector, so the cone's tip sits exactly on the surface. */}
+        <mesh position={[0, (sphereRadius - arrowHeadLength) / 2, 0]}>
+          <cylinderGeometry
+            args={[0.018, 0.018, sphereRadius - arrowHeadLength, 8]}
+          />
           <meshBasicMaterial color={state.color} />
         </mesh>
-        <mesh position={[0, sphereRadius * 0.78, 0]}>
-          <coneGeometry args={[0.08, 0.16, 12]} />
+        <mesh position={[0, sphereRadius - arrowHeadLength / 2, 0]}>
+          <coneGeometry args={[0.08, arrowHeadLength, 12]} />
           <meshBasicMaterial color={state.color} />
         </mesh>
       </group>
-      <QubitLabel text={`q[${index}] · ${state.label}`} color={state.color} />
+      {/* Bits arrive most-significant first, so the leftmost sphere is qubit 7. */}
+      <QubitLabel
+        text={`q[${7 - index}] · ${state.label}`}
+        color={state.color}
+      />
     </group>
   );
 }
@@ -357,6 +373,9 @@ export default function BlochSphere({
   phase,
   bits,
   revealedQubitCount,
+  headerAction,
+  headerStart,
+  toolbar,
 }: BlochSphereProps) {
   const states = bits.map((bit, index) =>
     getQubitState(phase, index, bit, revealedQubitCount),
@@ -368,12 +387,14 @@ export default function BlochSphere({
   return (
     <figure className="qrng-bloch-card">
       <div className="qrng-bloch-heading">
-        <div>
-          <span className="qrng-bloch-kicker">qubit register</span>
-          <strong>Eight qubits · one sphere each</strong>
-        </div>
-        <span className="qrng-bloch-hint">drag to rotate all</span>
+        {headerStart ?? (
+          <div>
+            <span className="qrng-bloch-kicker">8 qubits · drag to rotate</span>
+          </div>
+        )}
+        {headerAction}
       </div>
+      {toolbar}
       <div className="qrng-bloch-plot-wrap">
         <div
           className="qrng-bloch-plot"
@@ -407,13 +428,15 @@ export default function BlochSphere({
       <figcaption className="qrng-bloch-caption">
         <span>
           {phase === "idle"
-            ? "All qubits initialized at the north pole"
+            ? "Every qubit starts pointing up: a definite 0"
             : phase === "hadamard"
-              ? "Hadamard preview · each |0⟩ → |+⟩"
+              ? "The H gate tips each arrow onto its side"
               : phase === "superposition"
-                ? "Equal-amplitude states · equator"
-                : "Illustrative measurement · north |0⟩, south |1⟩"}
+                ? "On its side: an equal chance of 0 or 1"
+                : "Measured: each arrow snapped up (0) or down (1)"}
         </span>
+        <span className="qrng-bloch-credit">
+          drag to rotate ·{" "}
         <a
           href="https://github.com/kherb27/Blochy"
           target="_blank"
@@ -421,6 +444,7 @@ export default function BlochSphere({
         >
           based on Blochy (MIT)
         </a>
+        </span>
       </figcaption>
     </figure>
   );
