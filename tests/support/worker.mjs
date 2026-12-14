@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Miniflare } from "miniflare";
 
@@ -41,15 +41,32 @@ export function createDatabaseState() {
 
 // Every built module, listed up front: Miniflare can't follow the bundle's
 // computed dynamic imports (e.g. in vinext's router) to discover them.
-function builtModules() {
-  return readdirSync(distServer, { recursive: true })
-    .filter((file) => /\.m?js$/.test(file))
-    .map((file) => ({ type: "ESModule", path: join(distServer, file) }))
-    .sort((first, second) =>
-      // The entry module must come first.
-      Number(relative(distServer, second.path) === "index.js") -
-      Number(relative(distServer, first.path) === "index.js"),
-    );
+function builtManifest() {
+  const modules = Object.fromEntries(
+    readdirSync(distServer, { recursive: true })
+      .filter((file) => /\.m?js$/.test(file))
+      .map((file) => [
+        file.split(sep).join("/"),
+        { type: "esm", contents: readFileSync(join(distServer, file), "utf8") },
+      ]),
+  );
+  assert.ok(modules["index.js"], "dist/server/index.js is missing. Run `npm run build` first.");
+  return { mainModule: "index.js", modulesRoot: distServer, modules };
+}
+
+/** wrangler-style vars and bindings as Miniflare 5 `env` entries. */
+function workerEnv(config, vars) {
+  const env = {};
+  for (const [name, value] of Object.entries({ ...config.vars, ...vars })) {
+    env[name] = typeof value === "string" ? { type: "text", value } : { type: "json", value };
+  }
+  for (const database of config.d1_databases ?? []) {
+    env[database.binding] = { type: "d1", id: database.database_id };
+  }
+  for (const bucket of config.r2_buckets ?? []) {
+    env[bucket.binding] = { type: "r2", name: bucket.bucket_name };
+  }
+  return env;
 }
 
 /**
@@ -60,19 +77,31 @@ export async function startWorker({ stateDir, vars = {}, outbound } = {}) {
   const config = readBuiltConfig();
   const [database] = config.d1_databases;
   const mf = new Miniflare({
-    modulesRoot: distServer,
-    modules: builtModules(),
-    compatibilityDate: config.compatibility_date,
-    compatibilityFlags: config.compatibility_flags,
-    bindings: { ...config.vars, ...vars },
-    d1Databases: { [database.binding]: database.database_id },
-    d1Persist: join(stateDir, "v3", "d1"),
-    r2Buckets: Object.fromEntries((config.r2_buckets ?? []).map((bucket) => [bucket.binding, bucket.bucket_name])),
-    r2Persist: join(stateDir, "v3", "r2"),
-    outboundService:
-      outbound ??
-      ((request) =>
-        new Response(`Test worker may not fetch ${request.url}`, { status: 599 })),
+    // Same layout as `wrangler ... --local --persist-to stateDir`, which
+    // createDatabaseState uses to migrate and seed.
+    resourcePersistencePath: join(stateDir, "v3"),
+    enableDevRegistry: false,
+    workers: [
+      {
+        config: {
+          name: config.name,
+          compatibilityDate: config.compatibility_date,
+          compatibilityFlags: config.compatibility_flags,
+          manifest: builtManifest(),
+          env: workerEnv(config, vars),
+        },
+        dev: {
+          rootPath: distServer,
+          outboundService: {
+            type: "fetcher",
+            handler:
+              outbound ??
+              ((request) =>
+                new Response(`Test worker may not fetch ${request.url}`, { status: 599 })),
+          },
+        },
+      },
+    ],
   });
 
   let db;
