@@ -176,6 +176,7 @@ export function PortfolioExplorer({
             <span className="vault-path">
               {activeEntry || activeFolder ? (
                 <>
+                  {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- the explorer is hash-routed; a full navigation to "/" is what resets it to the index, which a client-side <Link> would not guarantee. */}
                   <a
                     className="vault-root-link"
                     href={indexHref}
