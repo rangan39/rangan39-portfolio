@@ -2,7 +2,8 @@
 
 :root {
   --black: #050505;
-  --panel: rgba(10, 10, 10, 0.82);
+  /* A touch more opaque than before, now that nothing blurs what shows through. */
+  --panel: rgba(10, 10, 10, 0.9);
   --panel-solid: #0a0a0a;
   --paper: #e9e7e1;
   --muted: #77736d;
@@ -82,8 +83,9 @@ button {
   inset: 0;
   z-index: 0;
   overflow: hidden;
+  /* No mix-blend-mode: over the near-black page, screen looked the same as
+     normal but cost a full-screen blend on every animation frame. */
   opacity: 0.88;
-  mix-blend-mode: screen;
   pointer-events: none;
 }
 
@@ -119,8 +121,8 @@ button {
   box-shadow:
     0 48px 100px rgba(0, 0, 0, 0.62),
     inset 0 1px 0 rgba(255, 255, 255, 0.035);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
+  /* No backdrop-filter: blurring the animated canvas behind the panel had to
+     be redone on every frame, for strips that are mostly opaque anyway. */
 }
 
 .vault::before {
