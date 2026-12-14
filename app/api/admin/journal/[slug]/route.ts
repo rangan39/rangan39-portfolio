@@ -40,14 +40,14 @@ export async function PUT(request: Request, { params }: Context) {
     return Response.json({ errors: result.errors }, { status: 422, headers: noStore });
   }
 
-  const updated = await updatePost(env.DB, slug, result.post);
+  const updated = await updatePost(env.DB, slug, result.post, write.admin.email);
   if (!updated) return notFound(slug);
 
   console.info(`Admin ${write.admin.email} saved post "${slug}" (${updated.status}).`);
   return Response.json({ post: updated }, { headers: noStore });
 }
 
-/** Deletes a draft. Published posts have to be unpublished first. */
+/** Deletes a draft and its history. Published posts have to be unpublished first. */
 export async function DELETE(request: Request, { params }: Context) {
   const write = await adminWriteOrResponse(request);
   if (write instanceof Response) return write;

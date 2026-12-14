@@ -30,7 +30,10 @@ test("seed SQL escapes quotes and never overwrites existing rows", () => {
   const statements = sql.trim().split("\n").filter((line) => /^INSERT /.test(line));
   assert.ok(statements.length > 0);
   for (const statement of statements) {
-    assert.match(statement, /^INSERT OR IGNORE INTO /);
+    assert.ok(
+      /^INSERT OR IGNORE INTO /.test(statement) || /WHERE NOT EXISTS \(/.test(statement),
+      `seed statement can overwrite or duplicate rows: ${statement.slice(0, 80)}`,
+    );
   }
   assert.match(sql, /They''re used to make passwords/, "single quotes must be doubled");
 });

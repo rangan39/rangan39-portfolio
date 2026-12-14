@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     return Response.json({ errors: result.errors }, { status: 422, headers: noStore });
   }
 
-  const created = await createPost(env.DB, result.post);
+  const created = await createPost(env.DB, result.post, write.admin.email);
   if (created === "exists") {
     return Response.json(
       { errors: { slug: `A post called "${result.post.slug}" already exists. Pick another slug.` } },

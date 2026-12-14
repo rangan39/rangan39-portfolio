@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { AdminShell } from "../../../../components/admin/admin-shell";
 import { PostEditor } from "../../../../components/admin/post-editor";
 import { requireAdmin } from "../../../../lib/auth/admin";
-import { getPostForAdmin } from "../../../../lib/content/admin-repository";
+import { getPostForAdmin, listRevisions } from "../../../../lib/content/admin-repository";
 
 export const metadata: Metadata = {
   title: "edit post · admin",
@@ -20,6 +20,7 @@ export default async function EditPostPage({
   const { slug } = await params;
   const post = await getPostForAdmin(env.DB, slug);
   if (!post) notFound();
+  const revisions = await listRevisions(env.DB, slug);
 
   return (
     <AdminShell
@@ -33,7 +34,7 @@ export default async function EditPostPage({
       wide
     >
       {/* key: a fresh editor per post, so state never leaks between posts */}
-      <PostEditor key={post.slug} mode="edit" initial={post} />
+      <PostEditor key={post.slug} mode="edit" initial={post} initialRevisions={revisions} />
     </AdminShell>
   );
 }

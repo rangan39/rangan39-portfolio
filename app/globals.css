@@ -2689,3 +2689,95 @@ button {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.admin-button--small {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 10px;
+}
+
+.admin-history {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+
+.admin-history summary {
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.admin-history summary:hover,
+.admin-history[open] summary {
+  color: var(--paper);
+}
+
+.admin-history summary:focus-visible {
+  outline: 1px solid var(--amber);
+  outline-offset: 3px;
+}
+
+.admin-history-list {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-history-list li {
+  display: grid;
+  grid-template-columns: 150px 120px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+}
+
+.admin-history-list li.is-viewing {
+  background: var(--amber-soft);
+}
+
+.admin-history-time {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.admin-history-reason {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 10px;
+}
+
+.admin-history-detail {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-revision-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 24px;
+  border: 1px solid rgba(255, 176, 0, 0.45);
+  padding: 12px 14px;
+  color: var(--amber);
+  background: var(--amber-soft);
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .admin-history-list li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .admin-history-detail {
+    grid-column: 1 / -1;
+  }
+}
