@@ -112,4 +112,12 @@ contacts.forEach((contact, position) => {
   statements.push(insert("contacts", { ...contact, position }));
 });
 
+// Posts with no history yet get a starting revision. Guarded the same way as
+// the inserts above: running the seed again adds nothing.
+statements.push(
+  "INSERT INTO journal_post_revisions (slug, title, date, summary, body_markdown, status, reason, saved_by, saved_at) " +
+    "SELECT slug, title, date, summary, body_markdown, status, 'seeded', 'seed', updated_at FROM journal_posts AS post " +
+    "WHERE NOT EXISTS (SELECT 1 FROM journal_post_revisions AS revision WHERE revision.slug = post.slug);",
+);
+
 process.stdout.write(`${statements.join("\n")}\n`);

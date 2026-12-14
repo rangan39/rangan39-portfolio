@@ -10,6 +10,7 @@ import {
   type PostInput,
   type PostStatus,
 } from "../../lib/content/journal-validation";
+import type { Revision, RevisionReason, RevisionSummary } from "../../lib/content/admin-repository";
 import { JournalMarkdown } from "../documents/journal-markdown";
 
 type Mode = "create" | "edit";
@@ -38,12 +39,27 @@ async function readError(response: Response) {
   }
 }
 
+const reasonLabels: Record<RevisionReason, string> = {
+  seeded: "imported",
+  created: "created",
+  saved: "saved",
+  published: "published",
+  unpublished: "unpublished",
+};
+
+/** Same text on server and client (no locale or timezone), so hydration matches. */
+function formatSavedAt(savedAt: string) {
+  return `${savedAt.slice(0, 16).replace("T", " ")} UTC`;
+}
+
 export function PostEditor({
   mode,
   initial,
+  initialRevisions = [],
 }: {
   mode: Mode;
   initial: PostInput;
+  initialRevisions?: RevisionSummary[];
 }) {
   const router = useRouter();
   const [fields, setFields] = useState<Fields>(() => ({
@@ -58,8 +74,13 @@ export function PostEditor({
   const [slugTouched, setSlugTouched] = useState(mode === "edit");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [notice, setNotice] = useState<Notice>({ kind: "idle" });
+  const [revisions, setRevisions] = useState<RevisionSummary[]>(initialRevisions);
+  const [revisionsError, setRevisionsError] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<Revision | null>(null);
 
-  const preview = useDeferredValue(fields);
+  const deferredFields = useDeferredValue(fields);
+  const preview = viewing ?? deferredFields;
+  const postUrl = `/api/admin/journal/${encodeURIComponent(initial.slug)}`;
   const dirty = mode === "create" || !sameFields(fields, saved);
   const busy = notice.kind === "saving";
 
@@ -71,6 +92,17 @@ export function PostEditor({
     });
     setErrors((current) => ({ ...current, [key]: undefined }));
   }
+
+  const refreshRevisions = useCallback(async () => {
+    try {
+      const response = await fetch(`${postUrl}/revisions`);
+      if (!response.ok) throw new Error((await readError(response)).message ?? `HTTP ${response.status}`);
+      setRevisions(((await response.json()) as { revisions: RevisionSummary[] }).revisions);
+      setRevisionsError(null);
+    } catch (error) {
+      setRevisionsError(`Couldn't refresh the history: ${(error as Error).message}. Reload to see the latest saves.`);
+    }
+  }, [postUrl]);
 
   const save = useCallback(
     async (nextStatus: PostStatus, label: string) => {
@@ -110,14 +142,41 @@ export function PostEditor({
 
       setSaved(fields);
       setStatus(nextStatus);
+      void refreshRevisions();
       const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       setNotice({
         kind: "ok",
         text: nextStatus === "published" ? `Published · ${time}` : `Saved as draft · ${time}`,
       });
     },
-    [fields, initial.slug, mode, router],
+    [fields, initial.slug, mode, refreshRevisions, router],
   );
+
+  async function viewRevision(id: number) {
+    try {
+      const response = await fetch(`${postUrl}/revisions/${id}`);
+      if (!response.ok) throw new Error((await readError(response)).message ?? `HTTP ${response.status}`);
+      setViewing(((await response.json()) as { revision: Revision }).revision);
+    } catch (error) {
+      setNotice({ kind: "error", text: `Couldn't open that revision: ${(error as Error).message}` });
+    }
+  }
+
+  function loadRevision(revision: Revision) {
+    setFields((current) => ({
+      ...current,
+      title: revision.title,
+      date: revision.date,
+      summary: revision.summary,
+      bodyMarkdown: revision.bodyMarkdown,
+    }));
+    setErrors({});
+    setViewing(null);
+    setNotice({
+      kind: "ok",
+      text: `Loaded the ${formatSavedAt(revision.savedAt)} version into the editor. Nothing changes on the site until you save.`,
+    });
+  }
 
   async function deleteDraft() {
     if (!window.confirm(`Delete the draft "${fields.title || initial.slug}"? This can't be undone.`)) return;
@@ -342,10 +401,58 @@ export function PostEditor({
             view on site ↗
           </Link>
         ) : null}
+
+        {mode === "edit" ? (
+          <details className="admin-history">
+            <summary>
+              history · {revisions.length} {revisions.length === 1 ? "save" : "saves"}
+            </summary>
+            {revisionsError ? <p className="admin-message admin-message--error">{revisionsError}</p> : null}
+            <ol className="admin-history-list">
+              {revisions.map((revision, index) => (
+                <li key={revision.id} className={viewing?.id === revision.id ? "is-viewing" : undefined}>
+                  <span className="admin-history-time">{formatSavedAt(revision.savedAt)}</span>
+                  <span className={`admin-history-reason status-badge--${revision.status}`}>
+                    {reasonLabels[revision.reason]}
+                    {index === 0 ? " · current" : ""}
+                  </span>
+                  <span className="admin-history-detail">
+                    {revision.title} · {revision.bodyLength.toLocaleString("en-US")} chars
+                  </span>
+                  <button
+                    type="button"
+                    className="admin-button admin-button--small"
+                    onClick={() => void viewRevision(revision.id)}
+                    aria-label={`Preview the version saved ${formatSavedAt(revision.savedAt)}`}
+                  >
+                    preview
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </details>
+        ) : null}
       </form>
 
       <section className="post-editor-preview" aria-label="Preview">
-        <p className="admin-preview-label">preview · as visitors will see it</p>
+        {viewing ? (
+          <div className="admin-revision-banner" role="status">
+            <span>
+              Viewing the {reasonLabels[viewing.reason]} version from {formatSavedAt(viewing.savedAt)}
+              {viewing.savedBy !== "seed" ? ` by ${viewing.savedBy}` : ""}.
+            </span>
+            <span className="admin-actions">
+              <button type="button" className="admin-button admin-button--primary" onClick={() => loadRevision(viewing)}>
+                load into editor
+              </button>
+              <button type="button" className="admin-button" onClick={() => setViewing(null)}>
+                back to current
+              </button>
+            </span>
+          </div>
+        ) : (
+          <p className="admin-preview-label">preview · as visitors will see it</p>
+        )}
         <p className="document-eyebrow">
           journal / <time dateTime={preview.date}>{preview.date || "yyyy-mm-dd"}</time>
         </p>
