@@ -1,66 +1,25 @@
-// Runs the built Worker (dist/server) in workerd with a real local D1,
-// migrated and seeded with the same commands used for development.
+// Public site behaviour of the built Worker against a seeded local D1.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { fileURLToPath } from "node:url";
-import { Miniflare } from "miniflare";
+import { createDatabaseState, repoRoot, startWorker } from "./support/worker.mjs";
 
-const repoRoot = fileURLToPath(new URL("..", import.meta.url));
-const distServer = join(repoRoot, "dist/server");
-const builtConfig = JSON.parse(readFileSync(join(distServer, "wrangler.json"), "utf8"));
-const [database] = builtConfig.d1_databases;
-
-let stateDir;
-let mf;
+let state;
+let worker;
 let db;
-
-function wrangler(...args) {
-  execFileSync("npx", ["wrangler", ...args, "--local", "--persist-to", stateDir], {
-    cwd: repoRoot,
-    env: { ...process.env, WRANGLER_LOG_PATH: join(stateDir, "wrangler.log") },
-    stdio: "pipe",
-  });
-}
+let get;
 
 before(async () => {
-  assert.ok(database, "dist/server/wrangler.json has no D1 binding. Run `npm run build` first.");
-  stateDir = mkdtempSync(join(tmpdir(), "portfolio-test-"));
-
-  const seedFile = join(stateDir, "seed.sql");
-  writeFileSync(
-    seedFile,
-    execFileSync("node", ["scripts/content/build-seed.ts"], { cwd: repoRoot }),
-  );
-  wrangler("d1", "migrations", "apply", database.binding);
-  wrangler("d1", "execute", database.binding, "--file", seedFile);
-
-  mf = new Miniflare({
-    rootPath: distServer,
-    scriptPath: "index.js",
-    modules: true,
-    modulesRules: [{ type: "ESModule", include: ["**/*.js"] }],
-    compatibilityDate: builtConfig.compatibility_date,
-    compatibilityFlags: builtConfig.compatibility_flags,
-    d1Databases: { [database.binding]: database.database_id },
-    d1Persist: join(stateDir, "v3", "d1"),
-  });
-  db = await mf.getD1Database(database.binding);
+  state = createDatabaseState();
+  worker = await startWorker({ stateDir: state.stateDir });
+  ({ db, get } = worker);
 });
 
 after(async () => {
-  await mf?.dispose();
-  if (stateDir) rmSync(stateDir, { recursive: true, force: true });
+  await worker?.dispose();
+  state?.remove();
 });
-
-async function get(path) {
-  return mf.dispatchFetch(`http://localhost${path}`, {
-    headers: { accept: "text/html" },
-  });
-}
 
 test("server-renders the public portfolio from D1", async () => {
   const response = await get("/");
@@ -78,6 +37,7 @@ test("server-renders the public portfolio from D1", async () => {
   assert.match(html, /journal\//);
   assert.match(html, /2 entries/, "journal folder meta should count published posts");
   assert.match(html, /agentic systems/, "about.txt should be rendered from the pages table");
+  assert.match(html, /<a class="vault-kind vault-kind-link" href="\/admin">admin<\/a>/);
   assert.doesNotMatch(html, /work\/|contact\//);
   assert.doesNotMatch(html, /nested-files|nested-row|nested-branch/);
   assert.doesNotMatch(html, /independent builder/i);

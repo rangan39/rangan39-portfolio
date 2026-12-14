@@ -112,3 +112,29 @@ export async function getPage(
     ? { ledeMarkdown: row.lede_markdown, bodyMarkdown: row.body_markdown }
     : null;
 }
+
+export type ContentCounts = Record<
+  "folders" | "entries" | "journal_posts",
+  { published: number; draft: number }
+>;
+
+/** Admin-only: how much content exists in each state. */
+export async function getContentCounts(db: D1Database): Promise<ContentCounts> {
+  const tables = ["folders", "entries", "journal_posts"] as const;
+  const results = await db.batch(
+    tables.map((table) =>
+      db.prepare(
+        `SELECT
+           count(*) FILTER (WHERE status = 'published') AS published,
+           count(*) FILTER (WHERE status = 'draft') AS draft
+         FROM ${table}`,
+      ),
+    ),
+  );
+  return Object.fromEntries(
+    tables.map((table, index) => [
+      table,
+      results[index].results[0] as { published: number; draft: number },
+    ]),
+  ) as ContentCounts;
+}

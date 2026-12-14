@@ -5,6 +5,13 @@
   "compatibility_date": "2026-05-15",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
+  // Admin sign-in (Cloudflare Access). None of these are secrets. Until the
+  // team domain and AUD tag are filled in, /admin answers 503.
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": "",
+    "ADMIN_EMAILS": "gaurav.ranganath@gmail.com"
+  },
   "d1_databases": [
     {
       "binding": "DB",

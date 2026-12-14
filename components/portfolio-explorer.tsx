@@ -199,13 +199,19 @@ export function PortfolioExplorer({
                 </>
               )}
             </span>
-            <span className="vault-kind">
-              {activeEntry
-                ? activeEntry.name.split(".").at(-1)
-                : activeFolder
-                  ? "directory"
-                  : "index"}
-            </span>
+            {activeEntry || activeFolder ? (
+              <span className="vault-kind">
+                {activeEntry
+                  ? activeEntry.name.split(".").at(-1)
+                  : "directory"}
+              </span>
+            ) : (
+              // The admin's way in. A full page load on purpose: Cloudflare
+              // Access answers /admin with its own sign-in page.
+              <a className="vault-kind vault-kind-link" href="/admin">
+                admin
+              </a>
+            )}
           </div>
 
           {activeEntry?.target.kind === "view" ? (

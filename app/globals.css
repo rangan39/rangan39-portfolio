@@ -94,6 +94,7 @@ button {
 }
 
 .vault-root-link:focus-visible,
+.vault-kind-link:focus-visible,
 .vault-current-path:focus-visible,
 .file-row:focus-visible,
 .document-action:focus-visible,
@@ -194,6 +195,17 @@ button {
   margin-left: 20px;
   color: var(--faint);
   text-transform: uppercase;
+}
+
+/* Looks like the plain label until hovered or focused. */
+.vault-kind-link {
+  text-decoration: none;
+  transition: color 160ms ease;
+}
+
+.vault-kind-link:hover,
+.vault-kind-link:focus-visible {
+  color: var(--amber);
 }
 
 .directory-view {
