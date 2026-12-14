@@ -7,6 +7,7 @@ import type {
   SiteContent,
   ViewId,
 } from "./types";
+import { isSafeHref } from "./site-validation";
 
 type FolderRow = { id: string; name: string; meta: string | null };
 
@@ -24,10 +25,16 @@ type EntryRow = {
 
 const postCountToken = "{posts}";
 
-function toEntry(row: EntryRow, postCount: number): ExplorerEntry {
+function toEntry(row: EntryRow, postCount: number): ExplorerEntry | null {
   const meta = row.meta.replaceAll(postCountToken, String(postCount));
   const common = { id: row.id, name: row.name, path: row.path, mode: row.mode, meta };
   if (row.target_kind === "link" && row.href) {
+    // The admin only accepts http(s) links; this keeps any other value (a
+    // javascript: URL, say) from ever reaching a visitor's page.
+    if (!isSafeHref(row.href)) {
+      console.error(`Entry "${row.id}" has an unsafe href and was left out of the listing. Fix it in the admin.`);
+      return null;
+    }
     return { ...common, target: { kind: "link", href: row.href } };
   }
   if (row.target_kind === "view" && row.view) {
@@ -65,7 +72,8 @@ export async function getPublishedSite(db: D1Database): Promise<SiteContent> {
   const folders: ExplorerFolder[] = folderRows.map((folder) => {
     const children = entryRows
       .filter((row) => row.folder_id === folder.id)
-      .map((row) => toEntry(row, postCount));
+      .map((row) => toEntry(row, postCount))
+      .filter((entry): entry is ExplorerEntry => entry !== null);
     return {
       id: folder.id,
       name: folder.name,
@@ -76,26 +84,50 @@ export async function getPublishedSite(db: D1Database): Promise<SiteContent> {
     };
   });
 
+  const rootEntries = entryRows
+    .filter((row) => row.folder_id === null)
+    .map((row) => toEntry(row, postCount))
+    .filter((entry): entry is ExplorerEntry => entry !== null);
+
+  // A built-in view's content only ships when visitors can reach the view:
+  // hiding email.txt also stops the addresses being sent to the browser.
+  const views = visibleViews({ rootEntries, folders });
   return {
-    rootEntries: entryRows
-      .filter((row) => row.folder_id === null)
-      .map((row) => toEntry(row, postCount)),
+    rootEntries,
     folders,
-    journalEntries,
-    contacts,
+    journalEntries: views.has("journal") ? journalEntries : [],
+    contacts: views.has("email") ? contacts : [],
   };
 }
 
-/** The Markdown body of a published post, or null if it is missing or a draft. */
+/** The built-in views a visitor can open: published entries in published folders (or the root). */
+export function visibleViews(site: Pick<SiteContent, "rootEntries" | "folders">): Set<ViewId> {
+  return new Set(
+    [...site.rootEntries, ...site.folders.flatMap((folder) => folder.children)].flatMap((entry) =>
+      entry.target.kind === "view" ? [entry.target.view] : [],
+    ),
+  );
+}
+
+// SQL for "this built-in view is reachable by visitors".
+const viewIsPublished = `EXISTS (
+  SELECT 1 FROM entries
+  LEFT JOIN folders ON folders.id = entries.folder_id
+  WHERE entries.view = ? AND entries.status = 'published'
+    AND (entries.folder_id IS NULL OR folders.status = 'published')
+)`;
+
+/** The Markdown body of a published post, or null if it is missing, a draft, or the journal is hidden. */
 export async function getPublishedPostBody(
   db: D1Database,
   slug: string,
 ): Promise<string | null> {
   const row = await db
     .prepare(
-      "SELECT body_markdown FROM journal_posts WHERE slug = ? AND status = 'published'",
+      `SELECT body_markdown FROM journal_posts
+       WHERE slug = ? AND status = 'published' AND ${viewIsPublished}`,
     )
-    .bind(slug)
+    .bind(slug, "journal")
     .first<{ body_markdown: string }>();
   return row?.body_markdown ?? null;
 }

@@ -2781,3 +2781,146 @@ button {
     grid-column: 1 / -1;
   }
 }
+
+.admin-field select {
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  padding: 0 10px;
+  color: var(--paper);
+  background: var(--panel-solid);
+  font: inherit;
+  font-size: 13px;
+  color-scheme: dark;
+}
+
+.admin-field select:focus {
+  border-color: transparent;
+  outline: 1px solid var(--amber);
+}
+
+.admin-field--narrow {
+  max-width: 320px;
+}
+
+.admin-field-row--thirds {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.admin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.admin-fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 16px;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  padding: 18px 0 0;
+}
+
+.admin-fieldset legend {
+  padding: 0 0 12px;
+  color: var(--amber);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.admin-listing {
+  max-width: none;
+}
+
+.admin-section {
+  margin-top: 30px;
+}
+
+.admin-section h3 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+}
+
+.admin-rows {
+  margin: 10px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 120px auto auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.admin-row--folder {
+  border-top-color: var(--line-strong);
+}
+
+.admin-row--folder .admin-row-name {
+  color: var(--amber);
+  font-size: 14px;
+  letter-spacing: 0;
+}
+
+.admin-row-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-row-meta {
+  color: var(--faint);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.admin-move {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.admin-add {
+  margin-top: 4px;
+}
+
+.admin-inline-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 4px 0 14px;
+  border: 1px solid var(--line-strong);
+  padding: 18px;
+  background: rgba(255, 255, 255, 0.015);
+}
+
+@media (max-width: 720px) {
+  .admin-field-row--thirds,
+  .admin-fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-row {
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+  }
+
+  .admin-row-meta {
+    display: none;
+  }
+
+  .admin-row .admin-move {
+    grid-column: 2;
+  }
+}

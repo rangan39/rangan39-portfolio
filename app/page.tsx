@@ -1,13 +1,12 @@
 import { env } from "cloudflare:workers";
 import { ProseDocument } from "../components/documents/prose-document";
 import { PortfolioExplorer } from "../components/portfolio-explorer";
-import { getPage, getPublishedSite } from "../lib/content/repository";
+import { getPage, getPublishedSite, visibleViews } from "../lib/content/repository";
 
 export default async function Home() {
-  const [site, aboutPage] = await Promise.all([
-    getPublishedSite(env.DB),
-    getPage(env.DB, "about"),
-  ]);
+  const site = await getPublishedSite(env.DB);
+  // Only send about.txt's text when its entry is visible.
+  const aboutPage = visibleViews(site).has("about") ? await getPage(env.DB, "about") : null;
 
   return (
     <PortfolioExplorer
