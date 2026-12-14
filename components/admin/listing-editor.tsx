@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, type Dispatch, type SetStateAction } from "react";
 import type { AdminEntry, AdminFolder, AdminListing } from "../../lib/content/site-admin-repository";
 import { siteLimits, type EntryInput, type FolderInput, type Status } from "../../lib/content/site-validation";
@@ -12,6 +13,7 @@ type Notice = { kind: "idle" | "busy" | "ok" | "error"; text: string };
 type Editing =
   | { kind: "entry"; id: string }
   | { kind: "new-entry"; folderId: string | null }
+  | { kind: "new-page"; folderId: string | null }
   | { kind: "folder"; id: string }
   | { kind: "new-folder" }
   | null;
@@ -71,26 +73,45 @@ function MoveButtons({ ctx, scope, ids, index, label }: { ctx: Ctx; scope: strin
   );
 }
 
-function EntryForm({ ctx, entry, folderId }: { ctx: Ctx; entry?: AdminEntry; folderId: string | null }) {
+function EntryForm({
+  ctx,
+  entry,
+  folderId,
+  newKind = "link",
+}: {
+  ctx: Ctx;
+  entry?: AdminEntry;
+  folderId: string | null;
+  /** What a new entry is: a link out, or a Markdown page on the site. */
+  newKind?: "link" | "page";
+}) {
   const { busy, errors, setErrors, listing, run, setEditing } = ctx;
-  const isLink = !entry || entry.kind === "link";
+  const router = useRouter();
+  const kind = entry?.kind ?? newKind;
+  const isLink = kind === "link";
   const [form, setForm] = useState<EntryInput>(
     entry ?? {
       id: "",
       name: "",
       path: `~/r39/${folderId ? `${folderId}/` : ""}`,
       mode: "-rw",
-      meta: "link",
+      meta: isLink ? "link" : "page",
       status: "draft",
       folderId,
-      href: "https://",
+      href: isLink ? "https://" : null,
     },
   );
+  const [title, setTitle] = useState("");
   const [idTouched, setIdTouched] = useState(Boolean(entry));
+  const [pathTouched, setPathTouched] = useState(Boolean(entry));
   const set = (key: keyof EntryInput, value: string | null) => {
     setForm((current) => {
       const next = { ...current, [key]: value } as EntryInput;
       if (key === "name" && !idTouched) next.id = entryIdFrom(String(value));
+      // A new entry's path follows its folder and name until edited by hand.
+      if ((key === "name" || key === "folderId") && !pathTouched) {
+        next.path = `~/r39/${next.folderId ? `${next.folderId}/` : ""}${next.name}`;
+      }
       return next;
     });
     setErrors((current) => ({ ...current, [key]: "" }));
@@ -108,6 +129,7 @@ function EntryForm({ ctx, entry, folderId }: { ctx: Ctx; entry?: AdminEntry; fol
         spellCheck={false}
         onChange={(event) => {
           if (key === "id") setIdTouched(true);
+          if (key === "path") setPathTouched(true);
           set(key, event.target.value);
         }}
         aria-invalid={Boolean(errors[key])}
@@ -127,6 +149,14 @@ function EntryForm({ ctx, entry, folderId }: { ctx: Ctx; entry?: AdminEntry; fol
   );
 
   async function submit() {
+    if (!entry && kind === "page") {
+      const created = await run("adding", "Page added. Opening the editor…", () =>
+        apiRequest("POST", "/api/admin/listing/pages", { ...form, title }),
+      );
+      // A new page is empty: go straight to writing it.
+      if (created) router.push(`/admin/pages/${encodeURIComponent(form.id)}`);
+      return;
+    }
     const ok = entry
       ? await run("saving", "Saved.", () => apiRequest("PUT", `/api/admin/listing/entries/${entry.id}`, form))
       : await run("adding", "Link added.", () => apiRequest("POST", "/api/admin/listing/entries", form));
@@ -134,7 +164,8 @@ function EntryForm({ ctx, entry, folderId }: { ctx: Ctx; entry?: AdminEntry; fol
   }
 
   async function remove() {
-    if (!entry || !window.confirm(`Delete the draft link "${entry.name}"? This can't be undone.`)) return;
+    const what = kind === "page" ? "page and everything written in it" : "link";
+    if (!entry || !window.confirm(`Delete the draft ${what} "${entry.name}"? This can't be undone.`)) return;
     if (await run("deleting", "Deleted.", () => apiRequest("DELETE", `/api/admin/listing/entries/${entry.id}`))) {
       setEditing(null);
     }
@@ -153,7 +184,32 @@ function EntryForm({ ctx, entry, folderId }: { ctx: Ctx; entry?: AdminEntry; fol
         {input("name", "name", siteLimits.entryName)}
         {input("meta", "data column", siteLimits.meta, "e.g. link, MIT. {posts} = post count")}
       </div>
-      {isLink ? input("href", "opens", siteLimits.href, "A full web address, opened in a new tab.") : (
+      {isLink ? (
+        input("href", "opens", siteLimits.href, "A full web address, opened in a new tab.")
+      ) : kind === "page" && !entry ? (
+        <div className="admin-field">
+          <label htmlFor={`${prefix}-title`}>page title</label>
+          <input
+            id={`${prefix}-title`}
+            value={title}
+            maxLength={siteLimits.title}
+            onChange={(event) => {
+              setTitle(event.target.value);
+              setErrors((current) => ({ ...current, title: "" }));
+            }}
+            aria-invalid={Boolean(errors.title)}
+          />
+          <span className="admin-field-hint">The heading on the page. You write the page itself next.</span>
+          {errors.title ? <span className="admin-field-error">{errors.title}</span> : null}
+        </div>
+      ) : kind === "page" && entry?.pageId ? (
+        <p className="admin-field-hint">
+          Opens a Markdown page.{" "}
+          <a className="admin-link" href={`/admin/pages/${encodeURIComponent(entry.pageId)}`}>
+            edit its content →
+          </a>
+        </p>
+      ) : (
         <p className="admin-field-hint">Opens the built-in {viewLabels[entry?.view ?? ""] ?? "view"}.</p>
       )}
       <div className="admin-field-row admin-field-row--thirds">
@@ -188,12 +244,12 @@ function EntryForm({ ctx, entry, folderId }: { ctx: Ctx; entry?: AdminEntry; fol
       </div>
       <div className="admin-actions">
         <button type="submit" className="admin-button admin-button--primary" disabled={busy}>
-          {entry ? "save" : "add link"}
+          {entry ? "save" : isLink ? "add link" : "add page"}
         </button>
         <button type="button" className="admin-button" disabled={busy} onClick={() => setEditing(null)}>
           cancel
         </button>
-        {entry && entry.kind === "link" && entry.status === "draft" ? (
+        {entry && entry.kind !== "view" && entry.status === "draft" ? (
           <button type="button" className="admin-button admin-button--danger" disabled={busy} onClick={() => void remove()}>
             delete
           </button>
@@ -295,7 +351,7 @@ function EntryRows({ ctx, folderId }: { ctx: Ctx; folderId: string | null }) {
               <Badge status={entry.status} />
               <span className="admin-row-name">{entry.name}</span>
               <span className="admin-row-meta">
-                {entry.kind === "link" ? "link" : viewLabels[entry.view ?? ""] ?? "view"}
+                {entry.kind === "link" ? "link" : entry.kind === "page" ? "page" : viewLabels[entry.view ?? ""] ?? "view"}
               </span>
               <MoveButtons ctx={ctx} scope={scope} ids={ids} index={index} label={entry.name} />
               <button
@@ -317,15 +373,27 @@ function EntryRows({ ctx, folderId }: { ctx: Ctx; folderId: string | null }) {
       </ol>
       {editing?.kind === "new-entry" && editing.folderId === folderId ? (
         <EntryForm ctx={ctx} folderId={folderId} />
+      ) : editing?.kind === "new-page" && editing.folderId === folderId ? (
+        <EntryForm ctx={ctx} folderId={folderId} newKind="page" />
       ) : (
-        <button
-          type="button"
-          className="admin-button admin-button--small admin-add"
-          disabled={busy}
-          onClick={() => setEditing({ kind: "new-entry", folderId })}
-        >
-          + add link
-        </button>
+        <span className="admin-actions">
+          <button
+            type="button"
+            className="admin-button admin-button--small admin-add"
+            disabled={busy}
+            onClick={() => setEditing({ kind: "new-entry", folderId })}
+          >
+            + add link
+          </button>
+          <button
+            type="button"
+            className="admin-button admin-button--small admin-add"
+            disabled={busy}
+            onClick={() => setEditing({ kind: "new-page", folderId })}
+          >
+            + add page
+          </button>
+        </span>
       )}
     </>
   );

@@ -13,8 +13,10 @@ import type { ViewId } from "./types";
 const now = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 
 export type AdminEntry = EntryInput & {
-  kind: "link" | "view";
+  kind: "link" | "view" | "page";
   view: ViewId | null;
+  /** The page a "page" entry opens; its content is edited at /admin/pages/<id>. */
+  pageId: string | null;
   position: number;
 };
 
@@ -29,9 +31,10 @@ type EntryRow = {
   path: string;
   mode: string;
   meta: string;
-  target_kind: "link" | "view";
+  target_kind: "link" | "view" | "page";
   href: string | null;
   view: ViewId | null;
+  page_id: string | null;
   position: number;
   status: Status;
 };
@@ -47,28 +50,41 @@ function toEntry(row: EntryRow): AdminEntry {
     kind: row.target_kind,
     href: row.href,
     view: row.view,
+    pageId: row.page_id,
     position: row.position,
     status: row.status,
   };
 }
 
-const entryColumns = "id, folder_id, name, path, mode, meta, target_kind, href, view, position, status";
+const entryColumns = "id, folder_id, name, path, mode, meta, target_kind, href, view, page_id, position, status";
 
 // ---------------------------------------------------------------- pages and contacts
 
-export async function getPageForAdmin(db: D1Database, id: string): Promise<PageInput | null> {
+export type AdminPage = PageInput & {
+  /** True when a listing entry opens this page (a project page, not about.txt). */
+  isProjectPage: boolean;
+  /** The entry that opens it, for links back to the listing. */
+  entryId: string | null;
+};
+
+export async function getPageForAdmin(db: D1Database, id: string): Promise<AdminPage | null> {
   const row = await db
-    .prepare("SELECT lede_markdown AS ledeMarkdown, body_markdown AS bodyMarkdown FROM pages WHERE id = ?")
+    .prepare(
+      `SELECT pages.title, pages.lede_markdown AS ledeMarkdown, pages.body_markdown AS bodyMarkdown,
+              entries.id AS entryId
+       FROM pages LEFT JOIN entries ON entries.page_id = pages.id
+       WHERE pages.id = ?`,
+    )
     .bind(id)
-    .first<PageInput>();
-  return row ?? null;
+    .first<PageInput & { entryId: string | null }>();
+  return row ? { ...row, isProjectPage: row.entryId !== null } : null;
 }
 
 /** Returns false if there is no such page. */
 export async function updatePage(db: D1Database, id: string, page: PageInput): Promise<boolean> {
   const result = await db
-    .prepare(`UPDATE pages SET lede_markdown = ?, body_markdown = ?, updated_at = ${now} WHERE id = ?`)
-    .bind(page.ledeMarkdown, page.bodyMarkdown, id)
+    .prepare(`UPDATE pages SET title = ?, lede_markdown = ?, body_markdown = ?, updated_at = ${now} WHERE id = ?`)
+    .bind(page.title, page.ledeMarkdown, page.bodyMarkdown, id)
     .run();
   return result.meta.changes > 0;
 }
@@ -181,17 +197,54 @@ export async function updateEntry(
   return (await getEntryForAdmin(db, id)) as AdminEntry;
 }
 
-/** Deletes a draft link. Built-in views and published entries can't be deleted. */
+/**
+ * Deletes a draft link or project page (a page goes with its content).
+ * Built-in views and published entries can't be deleted.
+ */
 export async function deleteEntry(
   db: D1Database,
   id: string,
 ): Promise<"deleted" | "not-found" | "published" | "built-in"> {
   const current = await getEntryForAdmin(db, id);
   if (!current) return "not-found";
-  if (current.kind !== "link") return "built-in";
+  if (current.kind === "view") return "built-in";
   if (current.status !== "draft") return "published";
-  await db.prepare("DELETE FROM entries WHERE id = ? AND status = 'draft' AND target_kind = 'link'").bind(id).run();
+  await db.batch([
+    db.prepare("DELETE FROM entries WHERE id = ? AND status = 'draft' AND target_kind IN ('link', 'page')").bind(id),
+    ...(current.pageId ? [db.prepare("DELETE FROM pages WHERE id = ?").bind(current.pageId)] : []),
+  ]);
   return "deleted";
+}
+
+/**
+ * Adds a project page: a page entry at the end of its folder plus an empty
+ * page (id = entry id) to write in. Both are created together or not at all.
+ */
+export async function createPageEntry(
+  db: D1Database,
+  entry: EntryInput,
+  title: string,
+): Promise<AdminEntry | "exists" | "no-folder"> {
+  if (!(await folderExists(db, entry.folderId))) return "no-folder";
+  const taken = await db
+    .prepare("SELECT 1 FROM entries WHERE id = ?1 UNION SELECT 1 FROM pages WHERE id = ?1")
+    .bind(entry.id)
+    .first();
+  if (taken) return "exists";
+
+  const next = (await nextPosition(db, entry.folderId).first<{ next: number }>())?.next ?? 0;
+  await db.batch([
+    db
+      .prepare("INSERT INTO pages (id, title, lede_markdown, body_markdown) VALUES (?, ?, '', '')")
+      .bind(entry.id, title),
+    db
+      .prepare(
+        `INSERT INTO entries (id, folder_id, name, path, mode, meta, target_kind, href, view, page_id, position, status)
+         VALUES (?, ?, ?, ?, ?, ?, 'page', NULL, NULL, ?, ?, ?)`,
+      )
+      .bind(entry.id, entry.folderId, entry.name, entry.path, entry.mode, entry.meta, entry.id, next, entry.status),
+  ]);
+  return (await getEntryForAdmin(db, entry.id)) as AdminEntry;
 }
 
 // ---------------------------------------------------------------- folders

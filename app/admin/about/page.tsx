@@ -23,7 +23,11 @@ export default async function AdminAboutPage() {
       footer={`about.txt · ${admin.email}`}
       wide
     >
-      <PageEditor pageId="about" eyebrow="about.txt" initial={page} />
+      <PageEditor
+        pageId="about"
+        eyebrow="about.txt"
+        initial={{ title: null, ledeMarkdown: page.ledeMarkdown, bodyMarkdown: page.bodyMarkdown }}
+      />
     </AdminShell>
   );
 }

@@ -13,6 +13,8 @@ export type Checked<Value, Field extends string> =
 export const siteLimits = {
   lede: 2_000,
   body: 20_000,
+  projectBody: 100_000,
+  title: 120,
   contactLabel: 40,
   address: 254,
   entryName: 80,
@@ -44,23 +46,43 @@ function isStatus(value: unknown): value is Status {
 
 // ---------------------------------------------------------------- pages
 
-export type PageInput = { ledeMarkdown: string; bodyMarkdown: string };
+export type PageInput = {
+  /** Heading of a project page; null for about.txt. */
+  title: string | null;
+  ledeMarkdown: string;
+  bodyMarkdown: string;
+};
 
-export function validatePage(input: unknown): Checked<PageInput, keyof PageInput> {
+/**
+ * about.txt needs an opening line and has no title. Project pages need a
+ * title; their opening line is optional and their body can be longer.
+ */
+export function validatePage(
+  input: unknown,
+  { project = false }: { project?: boolean } = {},
+): Checked<PageInput, keyof PageInput> {
   const raw = object(input);
-  const value = {
+  const value: PageInput = {
+    title: project ? text(raw.title) : null,
     ledeMarkdown: text(raw.ledeMarkdown).replace(/\r\n?/g, "\n"),
     bodyMarkdown: text(raw.bodyMarkdown).replace(/\r\n?/g, "\n"),
   };
+  const bodyLimit = project ? siteLimits.projectBody : siteLimits.body;
   const errors: Errors<keyof PageInput> = {};
-  if (!value.ledeMarkdown) errors.ledeMarkdown = "Add the opening line.";
+
+  if (project && !value.title) errors.title = "Add a title.";
+  else if (project && (value.title ?? "").length > siteLimits.title)
+    errors.title = `Keep the title to ${siteLimits.title} characters or fewer.`;
+
+  if (!value.ledeMarkdown && !project) errors.ledeMarkdown = "Add the opening line.";
   else if (value.ledeMarkdown.includes("\n\n"))
     errors.ledeMarkdown = "The opening line must be a single paragraph; move the rest into the body.";
   else if (value.ledeMarkdown.length > siteLimits.lede)
     errors.ledeMarkdown = `Keep the opening line to ${siteLimits.lede} characters or fewer.`;
+
   if (!value.bodyMarkdown) errors.bodyMarkdown = "Add the body.";
-  else if (value.bodyMarkdown.length > siteLimits.body)
-    errors.bodyMarkdown = `Keep the body to ${siteLimits.body.toLocaleString("en-US")} characters or fewer.`;
+  else if (value.bodyMarkdown.length > bodyLimit)
+    errors.bodyMarkdown = `Keep the body to ${bodyLimit.toLocaleString("en-US")} characters or fewer.`;
   return result(value, errors);
 }
 
