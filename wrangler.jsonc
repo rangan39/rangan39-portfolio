@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rangan39-portfolio",
+  "main": "./worker/index.ts",
+  "compatibility_date": "2026-05-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  // Admin sign-in (Cloudflare Access). None of these are secrets: the team
+  // domain and the AUD tag of the "r39 admin" Access application. If either
+  // is emptied, /admin answers 503.
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "https://flat-lake-5e9f.cloudflareaccess.com",
+    "ACCESS_AUD": "a87f3f9cffa2c01e362eabc8bb830a36c62c50c2a5b91506a5cb6c6780f29415",
+    "ADMIN_EMAILS": "gaurav.ranganath@gmail.com"
+  },
+  // Images uploaded through the admin, served at /media/<key>.
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "rangan39-portfolio-media"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "rangan39-portfolio",
+      "database_id": "1e98e0ac-8363-4b08-a726-205b816a4ab8",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

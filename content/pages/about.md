@@ -1,0 +1,5 @@
+As an AI Engineer at [Radical Ventures](https://radical.vc), I build internal tools and agentic systems that improve how the firm operates, makes decisions, and supports founders.
+
+I grew up in [Brampton, ON](https://en.wikipedia.org/wiki/Brampton). Before Radical, I was a two-time founder and early engineer across AI startups, working on model routing, transparency, and applied AI. I built LLM routing systems at [Martian](https://withmartian.com/) (employee #3) where I co-authored [RouterBench](https://scholar.google.ca/citations?view_op=view_citation&user=7PSm--MAAAAJ&citation_for_view=7PSm--MAAAAJ:u-x6o8ySG0sC) (450+ citations), and led DeepView, [Stratum AI](https://stratum.gs/)'s real-time geospatial intelligence platform.
+
+Outside of work, I mentor builders through [MakeUofT](https://makeuoft.ca/), [UofTHacks](https://uofthacks.com/), [IEEE Student Branches](https://www.ieeetoronto.ca/students/) and other early technical communities. I care most about building practical AI systems, keeping them secure, and supporting ambitious founders.

@@ -2,6 +2,13 @@
 
 import { useEffect, useRef } from "react";
 
+// The backgrounds are soft, glowing effects that look the same at 1 canvas
+// pixel per CSS pixel. At the library's default of up to 2, a 1440x900 window
+// on a Retina display redraws a 2880x1800 canvas every frame, which costs 2-8x
+// the GPU time (measured 35 vs 19 ms for ambient-ribbon, 51 vs 6 ms for
+// neon-rails and star-trail) and made the whole browser lag.
+const maxCanvasPixelRatio = 1;
+
 const backgrounds = [
   {
     name: "ambient-ribbon",
@@ -9,7 +16,9 @@ const backgrounds = [
     load: () => import("beautiful-backgrounds/ambient-ribbon"),
     attributes: {
       "ribbon-count": "4",
-      "ribbon-width": "110",
+      // 64 lines per ribbon, not 110: each is a full-screen curve redrawn
+      // every frame. Brighter lines keep the original density of colour.
+      "ribbon-width": "64",
       "ribbon-rotation": "65",
       "ribbon-hue-start": "35",
       "ribbon-hue-end": "53",
@@ -21,7 +30,7 @@ const backgrounds = [
       "ribbon-speed-min": "0.025",
       "ribbon-speed-max": "0.06",
       "ribbon-line-width": "0.75",
-      "ribbon-line-opacity": "0.38",
+      "ribbon-line-opacity": "0.55",
       "bg-colors": "#050505, #050505",
       "bg-angle": "90",
       "trail-opacity": "0.18",
@@ -195,7 +204,15 @@ export function PortfolioBackground() {
         const container = containerRef.current;
         if (disposed || motionPreference.matches || !container) return;
 
-        const nextElement = document.createElement(background.tag);
+        const nextElement = document.createElement(background.tag) as HTMLElement & {
+          maxPixelRatio?: number;
+        };
+        // Set before attaching: the first resize sizes the canvas. Some
+        // backgrounds already ask for less, so never raise theirs.
+        nextElement.maxPixelRatio = Math.min(
+          nextElement.maxPixelRatio ?? maxCanvasPixelRatio,
+          maxCanvasPixelRatio,
+        );
         for (const [name, value] of Object.entries(background.attributes)) {
           nextElement.setAttribute(name, value);
         }
