@@ -25,7 +25,11 @@ import {
 } from "lucide-react";
 import { PortfolioBackground } from "./portfolio-background";
 import { journalEntries } from "../lib/journal";
-import { latestQrngRun, qrngJournalSlug, type QrngRun } from "../lib/qrng";
+import {
+  latestQrngRunPerBackend,
+  qrngJournalSlug,
+  type QrngRun,
+} from "../lib/qrng";
 
 const JournalDocument = lazy(() =>
   import("./journal-document").then(({ JournalDocument: Component }) => ({
@@ -326,7 +330,7 @@ const qrngJournalEntry = journalEntries.find(
 );
 
 function QuantumRngDocument() {
-  const run = latestQrngRun;
+  const runs = latestQrngRunPerBackend;
 
   return (
     <>
@@ -335,11 +339,12 @@ function QuantumRngDocument() {
       <p className="document-lede">
         Computers can&apos;t really pick a random number: they use{" "}
         <Ext href="https://en.wikipedia.org/wiki/Pseudorandom_number_generator">formulas that only look random</Ext>.
-        A quantum computer can. Here&apos;s how, using real results from one
-        of <Ext href="https://www.ibm.com/quantum">IBM&apos;s machines</Ext>.
+        A quantum computer can. Here&apos;s how, using real results from{" "}
+        {runs.length > 1 ? `${runs.length} of ` : "one of "}
+        <Ext href="https://www.ibm.com/quantum">IBM&apos;s quantum computers</Ext>.
       </p>
-      {run && run.bits === 8 && run.bitstrings.length > 0 ? (
-        <QuantumRngRun run={run} />
+      {runs.length > 0 ? (
+        <QuantumRngRun runs={runs} />
       ) : (
         <p className="qrng-preview-note">
           No 8-qubit hardware run has been recorded yet. Run{" "}
@@ -428,7 +433,9 @@ function StepperBar({
 
 const placeValues = [128, 64, 32, 16, 8, 4, 2, 1] as const;
 
-function QuantumRngRun({ run }: { run: QrngRun }) {
+function QuantumRngRun({ runs }: { runs: QrngRun[] }) {
+  const [backend, setBackend] = useState(runs[0].backend);
+  const run = runs.find((candidate) => candidate.backend === backend) ?? runs[0];
   const [shotIndex, setShotIndex] = useState<number | null>(null);
   const [phase, setPhase] = useState<QuantumPreviewPhase>("idle");
   const [revealedQubitCount, setRevealedQubitCount] = useState(0);
@@ -443,7 +450,6 @@ function QuantumRngRun({ run }: { run: QrngRun }) {
   const isLanded = phase === "complete" && shotIndex !== null;
   const isFlipping = phase !== "idle" && phase !== "complete";
   const shotInteger = parseInt(shotBitstring, 2);
-  const runDate = formatRunDate(run.recordedAt);
 
   useEffect(() => {
     let active = true;
@@ -487,7 +493,7 @@ function QuantumRngRun({ run }: { run: QrngRun }) {
     hadamard: "Applying the H gate: tipping each arrow onto its side…",
     superposition: "Each qubit now has an equal chance of 0 or 1.",
     measurement: "Measuring: each arrow snaps up (0) or down (1)…",
-    complete: "Measured. Every bit came from a real quantum computer, ibm_fez.",
+    complete: `Measured. Every bit came from a real quantum computer, ${run.backend}.`,
   }[phase];
 
   const stepSequence = buildStepSequence(shotBitstring);
@@ -508,6 +514,33 @@ function QuantumRngRun({ run }: { run: QrngRun }) {
     setRevealedQubitCount(0);
     setStepIndex(0);
   };
+  const machinePicker =
+    runs.length > 1 ? (
+      <div className="qrng-machine-picker">
+        <span className="qrng-label">choose a machine</span>
+        <div className="qrng-mode" role="group" aria-label="Quantum computer">
+          {runs.map((candidate) => (
+            <button
+              key={candidate.backend}
+              type="button"
+              aria-pressed={candidate.backend === run.backend}
+              className={candidate.backend === run.backend ? "is-active" : undefined}
+              onClick={() => {
+                if (candidate.backend === run.backend) return;
+                // A new machine means new results: start over from all-zero qubits.
+                setBackend(candidate.backend);
+                setShotIndex(null);
+                setIsStepMode(false);
+                resetToStart();
+              }}
+            >
+              {candidate.backend}
+            </button>
+          ))}
+        </div>
+      </div>
+    ) : null;
+
   const startPlaying = () => {
     setIsStepMode(false);
     pickRecordedShot();
@@ -616,9 +649,10 @@ function QuantumRngRun({ run }: { run: QrngRun }) {
               The circuit is written in{" "}
               <strong><Ext href="https://www.ibm.com/quantum/qiskit">Qiskit</Ext></strong>,
               IBM&apos;s Python toolkit for quantum computers. Three lines build it; three
-              more send it to a real machine. The quantum computer ran it once,
-              on one day, and this page replays those results. Nothing on this
-              page is live.
+              more send it to a real machine. I ran the same circuit once on{" "}
+              {runs.length > 1 ? `each of ${runs.length} IBM machines` : run.backend},
+              and this page replays those results. Nothing on this page is
+              live.
             </p>
           </div>
         </div>
@@ -630,16 +664,16 @@ function QuantumRngRun({ run }: { run: QrngRun }) {
             {"\n"}circuit.measure_all()
             {"\n\n"}
             <span className="qrng-code-comment">
-              # send it to the least busy real IBM machine
+              # send it to a real IBM machine
             </span>
-            {"\n"}backend = service.least_busy(simulator=False)
+            {"\n"}backend = service.backend({`"${run.backend}"`})
             {"\n"}compiled = generate_preset_pass_manager(backend=backend).run(circuit)
             {"\n"}job = SamplerV2(mode=backend).run([compiled], shots=
             {run.shots})
           </code>
         </pre>
         <ol className="qrng-pipeline" aria-label="What happens to the circuit">
-          {hardwarePipeline(run).map(({ label, description }, index) => (
+          {hardwarePipeline(run, runs.length).map(({ label, description }, index) => (
             <li key={label}>
               <span>{String(index + 1).padStart(2, "0")}</span>
               <strong>{label}</strong>
@@ -647,29 +681,32 @@ function QuantumRngRun({ run }: { run: QrngRun }) {
             </li>
           ))}
         </ol>
-        <dl className="qrng-receipt">
-          <div>
-            <dt>machine</dt>
-            <dd>
-              IBM Quantum ·{" "}
-              <Ext href="https://quantum.cloud.ibm.com/docs/en/ibm-quantum-compute/processor-types">
-                {run.backend}
-              </Ext>
-            </dd>
-          </div>
-          <div>
-            <dt>job id</dt>
-            <dd>{run.jobId}</dd>
-          </div>
-          <div>
-            <dt>ran on</dt>
-            <dd>{runDate}</dd>
-          </div>
-          <div>
-            <dt>runs</dt>
-            <dd>{run.shots.toLocaleString("en-US")}</dd>
-          </div>
-        </dl>
+        <div className="qrng-receipts">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">machine</th>
+                <th scope="col">job id</th>
+                <th scope="col">ran on</th>
+                <th scope="col">runs</th>
+              </tr>
+            </thead>
+            <tbody>
+              {runs.map((candidate) => (
+                <tr key={candidate.jobId}>
+                  <td>
+                    <Ext href="https://quantum.cloud.ibm.com/docs/en/ibm-quantum-compute/processor-types">
+                      {candidate.backend}
+                    </Ext>
+                  </td>
+                  <td>{candidate.jobId}</td>
+                  <td>{formatRunDate(candidate.recordedAt)}</td>
+                  <td>{candidate.shots.toLocaleString("en-US")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <p className="qrng-preview-note">
           Full script:{" "}
           <a
@@ -688,8 +725,9 @@ function QuantumRngRun({ run }: { run: QrngRun }) {
           <div>
             <h3 id="qrng-step-flip">Replay a Result</h3>
             <p>
-              Pick one of the {run.shots.toLocaleString("en-US")} results{" "}
-              {run.backend} recorded and watch how it came out. A qubit is the
+              Pick a machine, then replay one of the{" "}
+              {run.shots.toLocaleString("en-US")} results it recorded and watch
+              how it came out. A qubit is the
               quantum version of a bit. Each arrow below is one qubit, drawn
               on a <Ext href="https://en.wikipedia.org/wiki/Bloch_sphere">Bloch sphere</Ext>: pointing up means 0,
               pointing down means 1. A gate called{" "}
@@ -700,6 +738,7 @@ function QuantumRngRun({ run }: { run: QrngRun }) {
             </p>
           </div>
         </div>
+        {machinePicker}
         <span className="sr-only" aria-live="polite">
           {flipStatus}
         </span>
@@ -812,26 +851,54 @@ function QuantumRngRun({ run }: { run: QrngRun }) {
           <div>
             <h3 id="qrng-step-check">Check: Is It Actually Fair?</h3>
             <p>
-              One number can&apos;t prove anything, so I ran the circuit{" "}
-              {run.shots.toLocaleString("en-US")} times on {run.backend}. A
-              fair coin should come up 1 about half the time, give or take a
-              little luck. The shaded band is that normal range of luck: two{" "}
-              <Ext href="https://en.wikipedia.org/wiki/Standard_deviation">standard deviations</Ext> either side of
-              50%.
+              If a qubit is truly fair, it should come out 1 about half the
+              time, like a fair coin. One result can&apos;t show that, so I ran
+              the circuit {run.shots.toLocaleString("en-US")} times on{" "}
+              {runs.length > 1 ? `each of ${runs.length} machines` : run.backend}{" "}
+              and counted.
             </p>
           </div>
         </div>
-        <QubitFairnessChart run={run} />
-        <p className="qrng-check-note">
-          A second test, the{" "}
-          <Ext href="https://en.wikipedia.org/wiki/Pearson%27s_chi-squared_test">chi-squared test</Ext>, looks at
-          whole numbers instead of single qubits: across
-          all 256 possible values, did each come up about equally often? It
-          scored {run.stats.chiSquared}, where a perfectly fair generator
-          averages {run.stats.degreesOfFreedom}, so the numbers as a whole look
-          random. That test is too coarse to notice one slightly tilted qubit,
-          which is why the chart above checks each qubit on its own.
-        </p>
+        <FairnessCheck runs={runs} />
+      </section>
+
+      <section className="qrng-step" aria-labelledby="qrng-step-numbers">
+        <div className="qrng-step-heading">
+          <span className="qrng-step-number">step 05</span>
+          <div>
+            <h3 id="qrng-step-numbers">Check the Whole Numbers</h3>
+            <p>
+              Step 4 checked each qubit on its own. This checks the finished
+              numbers. There are 256 possible numbers (0 to 255), so in{" "}
+              {run.shots.toLocaleString("en-US")} runs each should come up about{" "}
+              {Math.round(run.shots / 256)} times. Not exactly, since luck
+              bounces the counts around, but none should be wildly over or
+              under.
+            </p>
+          </div>
+        </div>
+        <WholeNumberCheck runs={runs} />
+      </section>
+
+      <section className="qrng-step" aria-labelledby="qrng-step-fix">
+        <div className="qrng-step-heading">
+          <span className="qrng-step-number">step 06</span>
+          <div>
+            <h3 id="qrng-step-fix">Fix the Tilt</h3>
+            <p>
+              A tilted qubit can still give perfectly fair bits with a trick
+              from 1951, the{" "}
+              <Ext href="https://en.wikipedia.org/wiki/Randomness_extractor#Von_Neumann_extractor">von Neumann extractor</Ext>
+              . Take a qubit&apos;s results two at a time. If the pair is{" "}
+              <code>01</code>, write down 0. If it&apos;s <code>10</code>,
+              write down 1. If it&apos;s <code>00</code> or <code>11</code>,
+              throw it away. Even if 1s are more common, <code>01</code> and{" "}
+              <code>10</code> are exactly as likely as each other, so whatever
+              comes out is fair.
+            </p>
+          </div>
+        </div>
+        <TiltFix runs={runs} />
       </section>
 
       <footer className="qrng-footer">
@@ -863,7 +930,7 @@ function QuantumRngRun({ run }: { run: QrngRun }) {
   );
 }
 
-function hardwarePipeline(run: QrngRun) {
+function hardwarePipeline(run: QrngRun, machineCount: number) {
   return [
     { label: "Write", description: "Build the circuit in Python" },
     {
@@ -873,7 +940,10 @@ function hardwarePipeline(run: QrngRun) {
     { label: "Queue", description: "Wait in line at IBM's data center" },
     {
       label: "Run",
-      description: `Execute it ${run.shots.toLocaleString("en-US")} times on ${run.backend}`,
+      description:
+        machineCount > 1
+          ? `Execute it ${run.shots.toLocaleString("en-US")} times on each of ${machineCount} machines`
+          : `Execute it ${run.shots.toLocaleString("en-US")} times on ${run.backend}`,
     },
     { label: "Record", description: "Save every result for this page" },
   ];
@@ -996,8 +1066,10 @@ function QuantumCircuitDiagram({
   );
 }
 
+const machineColors = ["#ffb000", "#34d399", "#7dd3fc", "#f472b6"];
+
 // Visible range of the chart, as a share of 1s. Real deviations are a few
-// percent, so a 0–100% scale would make every bar look identical.
+// percent, so a 0–100% scale would make every dot sit in the same place.
 const chartMin = 0.45;
 const chartMax = 0.55;
 const toChartPercent = (fraction: number) =>
@@ -1005,49 +1077,56 @@ const toChartPercent = (fraction: number) =>
     (chartMax - chartMin)) *
   100;
 
-function QubitFairnessChart({ run }: { run: QrngRun }) {
-  const { onesFractionByQubit, fairCoinStdError } = run.stats;
-  // Two standard errors either side of 50% covers ~95% of fair-coin luck.
+function FairnessDotChart({ runs }: { runs: QrngRun[] }) {
+  const { fairCoinStdError } = runs[0].stats;
   const bandLow = toChartPercent(0.5 - 2 * fairCoinStdError);
   const bandHigh = toChartPercent(0.5 + 2 * fairCoinStdError);
   const middle = toChartPercent(0.5);
-  const qubits = onesFractionByQubit.map((fraction, qubit) => ({
-    qubit,
-    fraction,
-    sigmas: (fraction - 0.5) / fairCoinStdError,
-  }));
-  const mostBiased = qubits.reduce((worst, current) =>
-    Math.abs(current.sigmas) > Math.abs(worst.sigmas) ? current : worst,
-  );
-  const hasOutlier = Math.abs(mostBiased.sigmas) > 3;
-  const otherOutside = qubits
-    .filter(
-      ({ qubit, sigmas }) => qubit !== mostBiased.qubit && Math.abs(sigmas) > 2,
-    )
-    .map(({ qubit }) => qubit);
+  const qubits = [0, 1, 2, 3, 4, 5, 6, 7];
+  const sigmasOf = (run: QrngRun, qubit: number) =>
+    (run.stats.onesFractionByQubit[qubit] - 0.5) / run.stats.fairCoinStdError;
 
   return (
     <figure className="qrng-fairness">
+      <p className="qrng-fairness-key">
+        Each dot is one machine. The shaded band is what ordinary luck looks
+        like; a dot outside it means that qubit leans.
+      </p>
+      {runs.length > 1 && (
+        <ul className="qrng-fairness-legend" aria-label="Machines">
+          {runs.map((run, index) => (
+            <li key={run.backend}>
+              <span
+                className="qrng-fairness-swatch"
+                style={{ background: machineColors[index % machineColors.length] }}
+              />
+              {run.backend}
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="qrng-fairness-axis" aria-hidden="true">
         <span />
         <span className="qrng-fairness-scale">
-          <span style={{ left: "0%" }}>45%</span>
+          <span style={{ left: "0%" }}>leans to 0</span>
           <span style={{ left: `${middle}%` }}>50%</span>
-          <span style={{ left: "100%" }}>55%</span>
+          <span style={{ left: "100%" }}>leans to 1</span>
         </span>
         <span />
       </div>
       <ol>
-        {qubits.map(({ qubit, fraction, sigmas }) => {
-          const isOutside = Math.abs(sigmas) > 2;
-          const position = toChartPercent(fraction);
+        {qubits.map((qubit) => {
+          const isOutside = runs.some((run) => Math.abs(sigmasOf(run, qubit)) > 2);
           return (
             <li
               key={qubit}
               className={isOutside ? "is-outside" : undefined}
-              aria-label={`Qubit ${qubit}: ${(fraction * 100).toFixed(1)}% ones, ${
-                isOutside ? "outside" : "within"
-              } the normal range of luck`}
+              aria-label={`Qubit ${qubit}: ${runs
+                .map(
+                  (run) =>
+                    `${run.backend} ${(run.stats.onesFractionByQubit[qubit] * 100).toFixed(1)}% ones`,
+                )
+                .join(", ")}`}
             >
               <span>qubit {qubit}</span>
               <span className="qrng-fairness-track" aria-hidden="true">
@@ -1055,39 +1134,427 @@ function QubitFairnessChart({ run }: { run: QrngRun }) {
                   className="qrng-fairness-band"
                   style={{ left: `${bandLow}%`, width: `${bandHigh - bandLow}%` }}
                 />
-                <span
-                  className="qrng-fairness-mid"
-                  style={{ left: `${middle}%` }}
-                />
-                <span
-                  className="qrng-fairness-dot"
-                  style={{ left: `${position}%` }}
-                />
+                <span className="qrng-fairness-mid" style={{ left: `${middle}%` }} />
+                {runs.map((run, index) => (
+                  <span
+                    key={run.backend}
+                    className={`qrng-fairness-dot${
+                      Math.abs(sigmasOf(run, qubit)) > 2 ? " is-outside" : ""
+                    }`}
+                    style={{
+                      left: `${toChartPercent(run.stats.onesFractionByQubit[qubit])}%`,
+                      background: machineColors[index % machineColors.length],
+                    }}
+                  />
+                ))}
               </span>
-              <strong>{(fraction * 100).toFixed(1)}%</strong>
+              <span className="qrng-fairness-values" aria-hidden="true">
+                {runs.map((run, index) => (
+                  <strong
+                    key={run.backend}
+                    style={{ color: machineColors[index % machineColors.length] }}
+                  >
+                    {(run.stats.onesFractionByQubit[qubit] * 100).toFixed(1)}
+                  </strong>
+                ))}
+              </span>
             </li>
           );
         })}
       </ol>
-      <figcaption>
-        {hasOutlier ? (
-          <>
-            Most qubits land inside the band, like fair coins.{" "}
-            <strong>Qubit {mostBiased.qubit}</strong> came out 1{" "}
-            {(mostBiased.fraction * 100).toFixed(1)}% of the time, far enough
-            from 50% that luck is very unlikely to explain it. It&apos;s a sign
-            of small imperfections in the hardware.{" "}
-            {otherOutside.length > 0 &&
-              `Qubit ${otherOutside.join(" and ")} ${
-                otherOutside.length === 1 ? "also sits" : "also sit"
-              } just outside the band. `}
-            <a href={`#journal/${qrngJournalSlug}`}>Why does this happen? →</a>
-          </>
-        ) : (
-          "Every qubit lands inside the band, just like a fair coin would."
-        )}
-      </figcaption>
     </figure>
+  );
+}
+
+// Wilson–Hilferty approximation: turns a chi-squared score into a z-score,
+// accurate enough at 255 degrees of freedom to say pass or fail at p < 0.05.
+function chiSquaredFails(chiSquared: number, degreesOfFreedom: number) {
+  const k = degreesOfFreedom;
+  const z =
+    (Math.cbrt(chiSquared / k) - (1 - 2 / (9 * k))) / Math.sqrt(2 / (9 * k));
+  return z > 1.645;
+}
+
+type Verdict = "fair" | "slight" | "clear";
+
+// Distance from 50% in standard deviations: within 2 is ordinary luck,
+// past 3 happens by luck less than about 3 times in 1,000.
+function verdictFor(sigmas: number): Verdict {
+  const distance = Math.abs(sigmas);
+  if (distance > 3) return "clear";
+  if (distance > 2) return "slight";
+  return "fair";
+}
+
+const percent = (fraction: number) => `${(fraction * 100).toFixed(1)}%`;
+
+function FairnessCheck({ runs }: { runs: QrngRun[] }) {
+  const qubits = [0, 1, 2, 3, 4, 5, 6, 7];
+  const cells = runs.flatMap((run) =>
+    qubits.map((qubit) => {
+      const fraction = run.stats.onesFractionByQubit[qubit];
+      const sigmas = (fraction - 0.5) / run.stats.fairCoinStdError;
+      return { run, qubit, fraction, sigmas, verdict: verdictFor(sigmas) };
+    }),
+  );
+  const cellFor = (run: QrngRun, qubit: number) =>
+    cells.find((cell) => cell.run === run && cell.qubit === qubit)!;
+  const fairCount = cells.filter((cell) => cell.verdict === "fair").length;
+  const consistentLeans =
+    runs.length > 1
+      ? qubits.filter((qubit) => {
+          const sigmas = runs.map((run) => cellFor(run, qubit).sigmas);
+          return sigmas.every((sigma) => sigma > 2) || sigmas.every((sigma) => sigma < -2);
+        })
+      : [];
+  const strongest = cells.reduce((most, cell) =>
+    Math.abs(cell.sigmas) > Math.abs(most.sigmas) ? cell : most,
+  );
+  const stdError = runs[0].stats.fairCoinStdError;
+
+  return (
+    <div className="qrng-check">
+      <p className="qrng-label">what I found</p>
+      <ol className="qrng-findings">
+        <li>
+          <strong>Most qubits are fair.</strong> Of the {cells.length} qubits
+          checked ({qubits.length} on each of {runs.length} machines),{" "}
+          {fairCount} came out 1 close enough to half the time that ordinary
+          luck explains the difference.
+        </li>
+        {consistentLeans.map((qubit) => {
+          const towardOne = cellFor(runs[0], qubit).sigmas > 0;
+          return (
+            <li key={qubit}>
+              <strong>
+                Qubit {qubit} leans toward {towardOne ? "1" : "0"} on every
+                machine.
+              </strong>{" "}
+              It came out 1 between{" "}
+              {percent(Math.min(...runs.map((run) => cellFor(run, qubit).fraction)))} and{" "}
+              {percent(Math.max(...runs.map((run) => cellFor(run, qubit).fraction)))} of
+              the time. Each time on its own could be luck; every time in a row
+              almost certainly isn&apos;t.
+            </li>
+          );
+        })}
+        {strongest.verdict === "clear" && (
+          <li>
+            <strong>
+              The biggest tilt is qubit {strongest.qubit} on {strongest.run.backend}.
+            </strong>{" "}
+            {strongest.sigmas > 0
+              ? `It came out 1 ${percent(strongest.fraction)} of the time, noticeably more than half.`
+              : `It came out 1 only ${percent(strongest.fraction)} of the time, noticeably less than half.`}{" "}
+            Each machine is its own chip with its own small imperfections.
+          </li>
+        )}
+      </ol>
+
+      <FairnessDotChart runs={runs} />
+      <div className="qrng-verdicts">
+          <table>
+            <caption>How often each qubit came out 1</caption>
+            <thead>
+              <tr>
+                <th scope="col">qubit</th>
+                {runs.map((run) => (
+                  <th scope="col" key={run.backend}>
+                    {run.backend}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {qubits.map((qubit) => (
+                <tr key={qubit}>
+                  <th scope="row">q{qubit}</th>
+                  {runs.map((run) => {
+                    const cell = cellFor(run, qubit);
+                    const direction = cell.sigmas > 0 ? "1" : "0";
+                    return (
+                      <td key={run.backend} className={`is-${cell.verdict}`}>
+                        <strong>{percent(cell.fraction)}</strong>
+                        <span>
+                          {cell.verdict === "fair"
+                            ? "fair"
+                            : cell.verdict === "slight"
+                              ? `slight lean to ${direction}`
+                              : `clear lean to ${direction}`}
+                        </span>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+      <details className="qrng-how">
+        <summary>How I decided what counts as fair</summary>
+        <p>
+          Even a perfect coin won&apos;t land on exactly 50% heads. Flip one{" "}
+          {runs[0].shots.toLocaleString("en-US")} times and it typically lands
+          within about {(stdError * 100).toFixed(1)} points of 50%. That typical
+          wobble is called one{" "}
+          <Ext href="https://en.wikipedia.org/wiki/Standard_deviation">standard deviation</Ext>.
+        </p>
+        <ul>
+          <li>
+            <strong>Fair:</strong> within two standard deviations (about{" "}
+            {(2 * stdError * 100).toFixed(1)} points). A fair coin lands here 95%
+            of the time.
+          </li>
+          <li>
+            <strong>Slight lean:</strong> two to three standard deviations
+            away. Could be luck: across {cells.length} checks, one or two
+            should land here by chance alone.
+          </li>
+          <li>
+            <strong>Clear lean:</strong> more than three away. Luck does that
+            less than 3 times in 1,000.
+          </li>
+        </ul>
+      </details>
+
+      <a className="qrng-check-more" href={`#journal/${qrngJournalSlug}`}>
+        Why do real machines tilt? Read the write-up →
+      </a>
+    </div>
+  );
+}
+
+// The chi-squared score below which a fair generator lands 95% of the time
+// (Wilson–Hilferty inverse at z = 1.645).
+function chiSquaredFairLimit(degreesOfFreedom: number) {
+  const k = degreesOfFreedom;
+  return k * (1 - 2 / (9 * k) + 1.645 * Math.sqrt(2 / (9 * k))) ** 3;
+}
+
+function WholeNumberCheck({ runs }: { runs: QrngRun[] }) {
+  const degreesOfFreedom = runs[0].stats.degreesOfFreedom;
+  const limit = Math.round(chiSquaredFairLimit(degreesOfFreedom));
+  const expected = runs[0].shots / 256;
+
+  return (
+    <div className="qrng-check">
+      <div className="qrng-number-cards">
+        {runs.map((run, index) => {
+          const fails = chiSquaredFails(run.stats.chiSquared, degreesOfFreedom);
+          const counts = run.stats.valueCounts;
+          const tallest = Math.max(...counts, expected * 2);
+          return (
+            <figure
+              key={run.backend}
+              className={`qrng-number-card${fails ? " is-uneven" : ""}`}
+            >
+              <figcaption>
+                <span style={{ color: machineColors[index % machineColors.length] }}>
+                  {run.backend}
+                </span>
+                <strong>{fails ? "uneven" : "looks even"}</strong>
+                <small>score {Math.round(run.stats.chiSquared)}</small>
+              </figcaption>
+              <svg
+                viewBox="0 0 256 60"
+                preserveAspectRatio="none"
+                role="img"
+                aria-label={`How often each number from 0 to 255 came up on ${run.backend}`}
+              >
+                {counts.map((count, value) => (
+                  <rect
+                    key={value}
+                    x={value}
+                    width={0.8}
+                    y={60 - (count / tallest) * 60}
+                    height={(count / tallest) * 60}
+                    fill={machineColors[index % machineColors.length]}
+                  />
+                ))}
+                <line
+                  className="qrng-number-expected"
+                  x1={0}
+                  x2={256}
+                  y1={60 - (expected / tallest) * 60}
+                  y2={60 - (expected / tallest) * 60}
+                />
+              </svg>
+              <span className="qrng-number-axis" aria-hidden="true">
+                <span>0</span>
+                <span>255</span>
+              </span>
+            </figure>
+          );
+        })}
+      </div>
+      <p className="qrng-check-note">
+        Each bar is one number from 0 to 255, and its height is how many times
+        it came up. The dashed line is the {Math.round(expected)} you&apos;d
+        expect. To turn this into one score, the{" "}
+        <Ext href="https://en.wikipedia.org/wiki/Pearson%27s_chi-squared_test">chi-squared test</Ext>{" "}
+        adds up how far every bar is from the line. A fair generator scores
+        about {degreesOfFreedom}, and stays under about {limit} 95% of the time.
+        Above that, the numbers are uneven.
+      </p>
+      <p className="qrng-check-note">
+        {(() => {
+          const failing = runs.filter((run) =>
+            chiSquaredFails(run.stats.chiSquared, degreesOfFreedom),
+          );
+          if (failing.length === 0) {
+            return "Every machine's numbers look even, even where step 4 found a single leaning qubit. A small tilt in one qubit gets lost among 256 numbers, which is why both checks matter.";
+          }
+          return `${failing.map((run) => run.backend).join(" and ")} ${
+            failing.length === 1 ? "scores" : "score"
+          } above ${limit}: ${failing.length === 1 ? "its" : "their"} biggest qubit tilt from step 4 is strong enough to make whole numbers uneven too. The other machines look even, even with their smaller tilts, which is why step 4 checks each qubit on its own.`;
+        })()}
+      </p>
+    </div>
+  );
+}
+
+type CleanedQubit = { fraction: number; kept: number; sigmas: number };
+
+// Von Neumann extractor on one qubit's results, in the order they were measured:
+// pair consecutive shots; 10 -> 1, 01 -> 0, 00 and 11 are discarded.
+function vonNeumann(bits: number[]) {
+  const output: number[] = [];
+  for (let index = 0; index + 1 < bits.length; index += 2) {
+    if (bits[index] !== bits[index + 1]) output.push(bits[index]);
+  }
+  return output;
+}
+
+const qubitStream = (run: QrngRun, qubit: number) =>
+  // Bitstrings are most-significant first, so qubit q is character 7 - q.
+  run.bitstrings.map((bitstring) => (bitstring[7 - qubit] === "1" ? 1 : 0));
+
+function cleanRun(run: QrngRun): CleanedQubit[] {
+  return [0, 1, 2, 3, 4, 5, 6, 7].map((qubit) => {
+    const output = vonNeumann(qubitStream(run, qubit));
+    const fraction = output.reduce((sum, bit) => sum + bit, 0) / output.length;
+    return {
+      fraction,
+      kept: output.length,
+      sigmas: (fraction - 0.5) / Math.sqrt(0.25 / output.length),
+    };
+  });
+}
+
+function TiltFix({ runs }: { runs: QrngRun[] }) {
+  const [showCleaned, setShowCleaned] = useState(true);
+  const cleaned = runs.map((run) => ({ run, qubits: cleanRun(run) }));
+
+  // Demo on the most tilted qubit across all machines.
+  const worst = runs
+    .flatMap((run) =>
+      run.stats.onesFractionByQubit.map((fraction, qubit) => ({
+        run,
+        qubit,
+        fraction,
+        sigmas: (fraction - 0.5) / run.stats.fairCoinStdError,
+      })),
+    )
+    .reduce((most, cell) => (Math.abs(cell.sigmas) > Math.abs(most.sigmas) ? cell : most));
+  const demoBits = qubitStream(worst.run, worst.qubit).slice(0, 32);
+  const demoPairs = Array.from({ length: demoBits.length / 2 }, (_, index) => [
+    demoBits[2 * index],
+    demoBits[2 * index + 1],
+  ]);
+  const demoOutput = demoPairs.filter(([first, second]) => first !== second);
+  const worstCleaned = cleaned.find(({ run }) => run === worst.run)!.qubits[worst.qubit];
+
+  const totalBits = runs.reduce((sum, run) => sum + run.shots * 8, 0);
+  const totalKept = cleaned.reduce(
+    (sum, { qubits }) => sum + qubits.reduce((qubitSum, qubit) => qubitSum + qubit.kept, 0),
+    0,
+  );
+  const worstAfter = Math.max(
+    ...cleaned.flatMap(({ qubits }) => qubits.map((qubit) => Math.abs(qubit.sigmas))),
+  );
+
+  // Chart input: the cleaned bits drawn the same way as step 4.
+  const chartRuns: QrngRun[] = showCleaned
+    ? cleaned.map(({ run, qubits }) => ({
+        ...run,
+        stats: {
+          ...run.stats,
+          onesFractionByQubit: qubits.map((qubit) => qubit.fraction),
+          fairCoinStdError: Math.sqrt(
+            0.25 / (qubits.reduce((sum, qubit) => sum + qubit.kept, 0) / qubits.length),
+          ),
+        },
+      }))
+    : runs;
+
+  return (
+    <div className="qrng-check">
+      <div className="qrng-pairs">
+        <p className="qrng-label">
+          the first {demoBits.length} results of qubit {worst.qubit} on {worst.run.backend},
+          the most tilted qubit
+        </p>
+        <ol aria-label="Pairs of results and what each becomes">
+          {demoPairs.map(([first, second], index) => {
+            const kept = first !== second;
+            return (
+              <li key={index} className={kept ? "is-kept" : "is-dropped"}>
+                <span>
+                  {first}
+                  {second}
+                </span>
+                <strong>{kept ? first : "✕"}</strong>
+              </li>
+            );
+          })}
+        </ol>
+        <p className="qrng-check-note">
+          {demoPairs.length} pairs became {demoOutput.length} bits:{" "}
+          <code>{demoOutput.map(([first]) => first).join("")}</code>. Across all{" "}
+          {worst.run.shots.toLocaleString("en-US")} results, this qubit went from
+          coming out 1 {percent(worst.fraction)} of the time to{" "}
+          {percent(worstCleaned.fraction)}.
+        </p>
+      </div>
+
+      <div className="qrng-mode qrng-before-after" role="group" aria-label="Show bits">
+        <button
+          type="button"
+          aria-pressed={!showCleaned}
+          className={!showCleaned ? "is-active" : undefined}
+          onClick={() => setShowCleaned(false)}
+        >
+          before
+        </button>
+        <button
+          type="button"
+          aria-pressed={showCleaned}
+          className={showCleaned ? "is-active" : undefined}
+          onClick={() => setShowCleaned(true)}
+        >
+          after the fix
+        </button>
+      </div>
+      <FairnessDotChart runs={chartRuns} />
+
+      <p className="qrng-check-note">
+        <strong>The cost:</strong> it kept {totalKept.toLocaleString("en-US")} of{" "}
+        {totalBits.toLocaleString("en-US")} bits ({Math.round((totalKept / totalBits) * 100)}%).
+        Most pairs are <code>00</code> or <code>11</code> and get thrown away, so
+        fair bits are slower to make. The band is wider after the fix because
+        there are fewer bits, so luck has more room.
+      </p>
+      <p className="qrng-check-note">
+        <strong>The catch:</strong> the trick assumes each result is independent
+        of the last and the tilt stays the same. After the fix, the most
+        tilted qubit sits at {worstAfter.toFixed(1)} standard deviations from
+        50%,{" "}
+        {worstAfter > 2.5
+          ? "near the edge of ordinary luck for this many checks. That could be chance, or a tilt that drifted during the run, which the trick can't remove. Real generators add stronger extractors for exactly this reason."
+          : "within ordinary luck for this many checks."}
+      </p>
+    </div>
   );
 }
 

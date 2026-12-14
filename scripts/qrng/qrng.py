@@ -8,7 +8,7 @@ pseudo-randomness, which is useful for checking the circuit but not for entropy.
 Usage:
     python qrng.py                         # 8-bit number on the local simulator
     python qrng.py --bits 16 --count 5
-    python qrng.py --hardware --count 4096 --record
+    python qrng.py --hardware --count 4096 --record [--backend ibm_kingston]
         # run on the least busy IBM Quantum device and write the run to
         # lib/qrng-runs.json, which the portfolio's Quantum RNG page reads.
 
@@ -40,12 +40,16 @@ def run_local(circuit: QuantumCircuit, shots: int) -> tuple[list[str], dict]:
     return result[0].data.meas.get_bitstrings(), {"provider": "local", "backend": "statevector_sampler"}
 
 
-def run_hardware(circuit: QuantumCircuit, shots: int) -> tuple[list[str], dict]:
+def run_hardware(circuit: QuantumCircuit, shots: int, backend_name: str | None = None) -> tuple[list[str], dict]:
     from qiskit.transpiler.preset_passmanagers import generate_preset_pass_manager
     from qiskit_ibm_runtime import QiskitRuntimeService, SamplerV2
 
     service = QiskitRuntimeService()
-    backend = service.least_busy(operational=True, simulator=False)
+    backend = (
+        service.backend(backend_name)
+        if backend_name
+        else service.least_busy(operational=True, simulator=False)
+    )
     print(f"Running on {backend.name} (may wait in queue)...")
     isa_circuit = generate_preset_pass_manager(backend=backend, optimization_level=1).run(circuit)
     job = SamplerV2(mode=backend).run([isa_circuit], shots=shots)
@@ -109,17 +113,22 @@ def main() -> None:
     parser.add_argument("--count", type=int, default=1, help="how many numbers / shots (default 1)")
     parser.add_argument("--hardware", action="store_true", help="use real IBM Quantum hardware")
     parser.add_argument("--record", action="store_true", help="append the run to lib/qrng-runs.json")
+    parser.add_argument("--backend", help="IBM machine to use, e.g. ibm_kingston (default: least busy)")
     args = parser.parse_args()
 
     if args.bits < 1 or args.count < 1:
         parser.error("--bits and --count must be at least 1")
+    if args.backend and not args.hardware:
+        parser.error("--backend only applies to hardware runs; add --hardware")
     if args.record and not args.hardware:
         parser.error("--record only saves hardware runs; add --hardware")
 
     circuit = build_circuit(args.bits)
     print(circuit.draw())
-    run = run_hardware if args.hardware else run_local
-    bitstrings, metadata = run(circuit, args.count)
+    if args.hardware:
+        bitstrings, metadata = run_hardware(circuit, args.count, args.backend)
+    else:
+        bitstrings, metadata = run_local(circuit, args.count)
 
     if args.record:
         record_run(bitstrings, metadata, args.bits)

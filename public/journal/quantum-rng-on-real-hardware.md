@@ -4,7 +4,7 @@
 
 Computers need random numbers all the time. They're used to make passwords and encryption keys, shuffle a playlist, and run simulations. Strangely, most of these numbers aren't truly random. A computer is a machine that follows instructions exactly, so it can't just "pick" a number. It uses a formula instead, called a **[pseudo-random number generator](https://en.wikipedia.org/wiki/Pseudorandom_number_generator)**: start from a number called a *[seed](https://en.wikipedia.org/wiki/Random_seed)*, then repeatedly scramble it to produce numbers that look random. They look random, but they aren't: anyone who knows the formula and the seed can predict every number it will ever produce.
 
-I wanted to know whether a computer could produce numbers that *nobody* could predict, not even in principle. Physics has an answer, so I built a [quantum random number generator](https://en.wikipedia.org/wiki/Hardware_random_number_generator) and ran it on a real [IBM quantum computer](https://www.ibm.com/quantum). You can try the results on the [Quantum RNG page](#quantumRng).
+I wanted to know whether a computer could produce numbers that *nobody* could predict, not even in principle. Physics has an answer, so I built a [quantum random number generator](https://en.wikipedia.org/wiki/Hardware_random_number_generator) and ran it on real [IBM quantum computers](https://www.ibm.com/quantum): first one, then all three my account can use. You can try the results on the [Quantum RNG page](#quantumRng).
 
 ### A Few Ideas First
 
@@ -102,7 +102,33 @@ The physics is still random. The tilt comes from the machine being imperfect:
 - **Imperfect gates.** The H gate is a carefully timed microwave pulse. If it's slightly off, it gives a qubit something like a 53/47 split instead of 50/50.
 - **Readout errors.** Measuring a qubit means reading a tiny, noisy electrical signal. Sometimes the electronics mistake a 0 for a 1, or the other way round.
 
-Every real quantum computer has these errors. Engineers recalibrate machines like ibm_fez regularly, so the biased qubits could be different on another day.
+Every real quantum computer has these errors. Engineers recalibrate machines like ibm_fez regularly, so the biased qubits could be different on another day. That was easy to test, so I did.
+
+### Running It on Every Machine
+
+My account can use three IBM quantum computers: **ibm_fez**, **ibm_kingston** and **ibm_marrakesh**. All three are the same Heron design, but each is its own physical chip with its own calibration. A couple of hours after the first run, I ran the exact same circuit on each of them, 4,096 times, including a second run on ibm_fez.
+
+Here's how often each qubit came out 1 (machine names shortened, so "fez" is ibm_fez). Bold marks results more than 2σ from 50%, outside the range ordinary luck usually covers:
+
+| Qubit | fez, run 1 | fez, run 2 | kingston | marrakesh |
+|---|---|---|---|---|
+| q0 | 49.9% | 50.3% | 50.9% | **46.7%** |
+| q1 | **52.9%** | 51.3% | 49.6% | 49.1% |
+| q2 | 51.0% | 50.2% | 51.6% | 50.8% |
+| q3 | 51.5% | 51.0% | 51.0% | **52.4%** |
+| q4 | 50.5% | 51.0% | 50.6% | 48.5% |
+| q5 | 50.0% | 49.3% | 50.9% | 50.0% |
+| q6 | 48.9% | 50.3% | **48.0%** | 51.1% |
+| q7 | **51.9%** | **52.4%** | **52.3%** | **51.7%** |
+| Chi-squared score | 262.5 | 279.8 | 290.6 | **314.3** |
+
+Three things stood out:
+
+1. **Qubit 1's lean on ibm_fez didn't last.** It went from 52.9% (3.7σ) to 51.3% (1.7σ) two hours later, which is within ordinary luck. Whatever caused it, it wasn't a permanent property of that qubit. That's a useful warning: one run on one day can make a temporary quirk look like a fact.
+2. **Qubit 7 leans toward 1 on every machine, in all four runs**, by 2.2σ to 3.1σ each time. Any single one of those could be luck, but four in a row in the same direction almost certainly isn't. I don't know the cause yet. It's labelled qubit 7 on every chip, but each chip is a separate physical device, so it isn't simply "one bad qubit".
+3. **ibm_marrakesh's qubit 0 leans the other way**, coming out 1 only 46.7% of the time (−4.3σ), the strongest bias I've seen. It's strong enough that marrakesh also **failed the chi-squared test** (p ≈ 0.007), which the other machines passed. So the coarse whole-number test *can* catch a problem, as long as the problem is big enough.
+
+A note on luck: with 8 qubits across 4 runs, that's 32 separate checks. By chance alone, one or two of them should land beyond 2σ, so a single result just past 2σ doesn't mean much. The results above are the ones that are either well past 3σ or repeat across runs.
 
 ### Turning Slightly Biased Bits Into Good Ones
 
@@ -110,12 +136,15 @@ That's why serious quantum random number generators never use raw measurements d
 
 A classic example is the **[von Neumann trick](https://en.wikipedia.org/wiki/Randomness_extractor#Von_Neumann_extractor)**. Look at bits in pairs. If you get `01`, output 0. If you get `10`, output 1. If you get `00` or `11`, throw the pair away. Even if a coin is biased, `01` and `10` are exactly equally likely, because each is "one heads, one tails" in a different order. So the output is fair, at the cost of throwing many bits away.
 
+I tried it on my recorded results ([step 6 on the project page](#quantumRng) walks through it). It kept 25% of the bits, exactly as the math predicts, and pulled ibm_marrakesh's qubit 0 from 46.7% to 51.9%, back within the range of luck. It isn't perfect, though: the trick assumes each result is independent and the tilt stays constant, and after cleaning, one qubit still sat near the edge of ordinary luck. Real generators use stronger extractors for that reason.
+
 ### What I Learned
 
 - **Simple experiments can show a lot.** One gate per qubit is the simplest quantum program possible, and it still revealed how a real machine falls short of perfect.
-- **Choose the test that fits the problem.** The overall check passed easily. The bit-by-bit check found the bias.
+- **Choose the test that fits the problem.** The overall check passed on most machines. The bit-by-bit check found the biases.
+- **Repeat before you believe.** The most dramatic result from the first run disappeared two hours later, while a smaller lean on qubit 7 turned up every time. Only running again, and on other machines, told them apart.
 - **Quantum randomness is real, but raw output needs cleaning up.** The unpredictability comes from physics. Making it even takes some math.
 
-Next, I want to add an extractor and run the same circuit on a different IBM machine. That will show whether qubit 1's lean was a one-off on the day I ran it, or something that sticks around.
+Next, I want to rerun on another day to see whether qubit 7's lean is still there, and try a stronger extractor than von Neumann's.
 
 *The code is in [`scripts/qrng/qrng.py`](https://github.com/rangan39/rangan39-portfolio/blob/main/scripts/qrng/qrng.py) in this site's repository.*

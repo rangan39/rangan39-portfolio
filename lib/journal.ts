@@ -11,7 +11,7 @@ export const journalEntries: JournalEntry[] = [
     title: "Measuring Randomness on a Quantum Computer",
     date: "2026-12-14",
     summary:
-      "Building a random number generator from qubits, running it 4,096 times on a real IBM quantum computer, and finding where the machine falls short of a fair coin.",
+      "Building a random number generator from qubits, running it on three of IBM's quantum computers, and finding where each machine falls short of a fair coin.",
   },
   {
     slug: "neurips-2026-what-counts-as-progress",
