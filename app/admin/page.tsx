@@ -47,6 +47,18 @@ export default async function AdminPage() {
               <span>edit journal posts</span>
               <span aria-hidden="true">→</span>
             </Link>
+            <Link className="document-action" href="/admin/listing">
+              <span>edit the listing: entries, folders, order</span>
+              <span aria-hidden="true">→</span>
+            </Link>
+            <Link className="document-action" href="/admin/about">
+              <span>edit about.txt</span>
+              <span aria-hidden="true">→</span>
+            </Link>
+            <Link className="document-action" href="/admin/contacts">
+              <span>edit email.txt</span>
+              <span aria-hidden="true">→</span>
+            </Link>
             {admin.signOutUrl ? (
               <a className="document-action" href={admin.signOutUrl}>
                 <span>sign out</span>
