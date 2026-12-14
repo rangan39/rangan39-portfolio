@@ -559,6 +559,10 @@ function QuantumRngRun({ run }: { run: QrngRun }) {
     </button>
   );
 
+  const stepperBar = isStepMode ? (
+    <StepperBar steps={stepSequence} index={stepIndex} onChange={goToStep} />
+  ) : null;
+
   const isBitShown = (position: number) =>
     isLanded || (phase === "measurement" && position < revealedQubitCount);
   const litValues = placeValues.filter(
@@ -593,6 +597,13 @@ function QuantumRngRun({ run }: { run: QrngRun }) {
           phase={phase}
           bitstring={shotBitstring}
           isBitShown={isBitShown}
+          controls={
+            <div className="qrng-bloch-heading">
+              {modeSwitch}
+              {measureButton}
+            </div>
+          }
+          toolbar={stepperBar}
         />
       </section>
 
@@ -699,15 +710,7 @@ function QuantumRngRun({ run }: { run: QrngRun }) {
             revealedQubitCount={revealedQubitCount}
             headerStart={modeSwitch}
             headerAction={measureButton}
-            toolbar={
-              isStepMode ? (
-                <StepperBar
-                  steps={stepSequence}
-                  index={stepIndex}
-                  onChange={goToStep}
-                />
-              ) : null
-            }
+            toolbar={stepperBar}
           />
         ) : (
           <figure className="qrng-bloch-card">
@@ -884,10 +887,14 @@ function QuantumCircuitDiagram({
   phase,
   bitstring,
   isBitShown,
+  controls,
+  toolbar,
 }: {
   phase: QuantumPreviewPhase;
   bitstring: string;
   isBitShown: (position: number) => boolean;
+  controls?: ReactNode;
+  toolbar?: ReactNode;
 }) {
   const qubits = [0, 1, 2, 3, 4, 5, 6, 7];
   const height = circuitTop + qubits.length * circuitRowGap + 46;
@@ -897,6 +904,9 @@ function QuantumCircuitDiagram({
 
   return (
     <figure className="qrng-circuit">
+      {controls}
+      {toolbar}
+      <div className="qrng-circuit-plot">
       <svg
         viewBox={`0 0 560 ${height}`}
         role="img"
@@ -981,6 +991,7 @@ function QuantumCircuitDiagram({
           ③ result
         </text>
       </svg>
+      </div>
     </figure>
   );
 }

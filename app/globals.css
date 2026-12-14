@@ -1532,11 +1532,14 @@ button {
 .qrng-circuit {
   margin: 0;
   border: 1px solid var(--line);
+}
+
+.qrng-circuit-plot {
   padding: 16px 12px 8px;
   overflow-x: auto;
 }
 
-.qrng-circuit svg {
+.qrng-circuit-plot > svg {
   display: block;
   width: 100%;
   min-width: 480px;
@@ -2021,4 +2024,9 @@ button {
   .qrng-footer {
     grid-template-columns: 1fr;
   }
+}
+
+/* Let wide content (circuit, tables) scroll inside its step instead of stretching it. */
+.qrng-story > * {
+  min-width: 0;
 }
