@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { journalEntries, type JournalEntry } from "../lib/journal";
+import type { JournalEntry } from "../../lib/content/types";
+import { useSiteContent } from "../site-content";
 
 type EntryContentState =
   | { status: "loading" }
@@ -16,6 +17,7 @@ type EntryContent = {
 };
 
 export function JournalDocument() {
+  const { journalEntries } = useSiteContent();
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
 
   useEffect(() => {
@@ -44,11 +46,15 @@ export function JournalDocument() {
       </p>
     </>
   ) : (
-    <JournalIndex />
+    <JournalIndex journalEntries={journalEntries} />
   );
 }
 
-function JournalIndex() {
+function JournalIndex({
+  journalEntries,
+}: {
+  journalEntries: JournalEntry[];
+}) {
   return (
     <>
       <p className="document-eyebrow">journal / field notes</p>
@@ -72,11 +78,7 @@ function JournalIndex() {
           ))}
         </ol>
       ) : (
-        <p className="journal-empty">
-          No entries yet. Add a Markdown file under{" "}
-          <code>public/journal/</code> and register it in{" "}
-          <code>lib/journal.ts</code>.
-        </p>
+        <p className="journal-empty">No entries yet.</p>
       )}
     </>
   );
@@ -93,7 +95,7 @@ function JournalEntryDocument({ entry }: { entry: JournalEntry }) {
   useEffect(() => {
     let active = true;
 
-    fetch(`/journal/${encodeURIComponent(entry.slug)}.md`)
+    fetch(`/api/journal/${encodeURIComponent(entry.slug)}`)
       .then((response) => {
         if (!response.ok) {
           throw new Error(`Journal entry request failed: ${response.status}`);
@@ -130,8 +132,7 @@ function JournalEntryDocument({ entry }: { entry: JournalEntry }) {
           <p>Loading entry…</p>
         ) : contentState.status === "error" ? (
           <p role="alert">
-            Could not load this entry. Check that its Markdown file exists in{" "}
-            <code>public/journal/</code>.
+            Could not load this entry. Reload the page to try again.
           </p>
         ) : (
           <ReactMarkdown

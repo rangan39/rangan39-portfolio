@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rangan39-portfolio",
+  "main": "./worker/index.ts",
+  "compatibility_date": "2026-05-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "rangan39-portfolio",
+      "database_id": "1e98e0ac-8363-4b08-a726-205b816a4ab8",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

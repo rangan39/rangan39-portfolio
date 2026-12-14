@@ -1,11 +1,6 @@
 import vinext from "vinext";
 import { defineConfig } from "vite";
 
-const localBindingConfig = {
-  main: "./worker/index.ts",
-  compatibility_flags: ["nodejs_compat"],
-};
-
 export default defineConfig(async () => {
   // Keep Wrangler and Miniflare state project-local. These are non-secret tool
   // settings; application environment belongs in ignored `.env*` files.
@@ -21,7 +16,9 @@ export default defineConfig(async () => {
       vinext(),
       cloudflare({
         viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },
-        config: localBindingConfig,
+        // Bindings (D1 etc.) live in wrangler.jsonc so the wrangler CLI and
+        // the dev server read the same config.
+        configPath: "./wrangler.jsonc",
       }),
     ],
   };

@@ -26,9 +26,6 @@ const runs = (recordedRuns as QrngRun[]).filter(
   (run) => run.bits === 8 && run.bitstrings.length > 0,
 );
 
-/** Every recorded 8-qubit run, oldest first. */
-export const allQrngRuns: QrngRun[] = runs;
-
 /** The most recent run on each machine, ordered by machine name. */
 export const latestQrngRunPerBackend: QrngRun[] = [
   ...runs
@@ -41,7 +38,5 @@ export const latestQrngRunPerBackend: QrngRun[] = [
     }, new Map<string, QrngRun>())
     .values(),
 ].sort((first, second) => first.backend.localeCompare(second.backend));
-
-export const latestQrngRun: QrngRun | null = runs.at(-1) ?? null;
 
 export const qrngJournalSlug = "quantum-rng-on-real-hardware";
