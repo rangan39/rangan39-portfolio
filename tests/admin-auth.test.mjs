@@ -51,7 +51,11 @@ after(() => state?.remove());
 describe("before Access is configured", () => {
   let worker;
   before(async () => {
-    worker = await startWorker({ stateDir: state.stateDir });
+    // wrangler.jsonc now holds the real values; blank them to test the default.
+    worker = await startWorker({
+      stateDir: state.stateDir,
+      vars: { ACCESS_TEAM_DOMAIN: "", ACCESS_AUD: "" },
+    });
   });
   after(() => worker?.dispose());
 
