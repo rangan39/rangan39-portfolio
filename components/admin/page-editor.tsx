@@ -5,6 +5,7 @@ import { siteLimits, type PageInput } from "../../lib/content/site-validation";
 import { ProjectPageView } from "../documents/project-page-document";
 import { ProseDocument } from "../documents/prose-document";
 import { apiRequest } from "./api";
+import { InsertImageButton, insertAtCursor } from "./image-upload";
 
 type Notice = { kind: "idle" | "saving" | "ok" | "error"; text: string };
 type TextKey = "title" | "ledeMarkdown" | "bodyMarkdown";
@@ -81,7 +82,23 @@ export function PageEditor({
 
   const field = (key: TextKey, label: string, rows: number, hint: string) => (
     <div className={`admin-field${key === "bodyMarkdown" ? " admin-field--body" : ""}`}>
-      <label htmlFor={`page-${key}`}>{label}</label>
+      <span className="admin-label-row">
+        <label htmlFor={`page-${key}`}>{label}</label>
+        {key === "bodyMarkdown" ? (
+          <InsertImageButton
+            onInsert={(markdown) =>
+              setPage((current) => ({
+                ...current,
+                bodyMarkdown: insertAtCursor(
+                  document.getElementById("page-bodyMarkdown") as HTMLTextAreaElement | null,
+                  current.bodyMarkdown,
+                  markdown,
+                ),
+              }))
+            }
+          />
+        ) : null}
+      </span>
       {key === "title" ? (
         <input
           id="page-title"

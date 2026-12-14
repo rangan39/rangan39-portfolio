@@ -59,6 +59,10 @@ export default async function AdminPage() {
               <span>edit email.txt</span>
               <span aria-hidden="true">→</span>
             </Link>
+            <Link className="document-action" href="/admin/media">
+              <span>images</span>
+              <span aria-hidden="true">→</span>
+            </Link>
             {admin.signOutUrl ? (
               <a className="document-action" href={admin.signOutUrl}>
                 <span>sign out</span>
