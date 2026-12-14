@@ -88,6 +88,8 @@ export async function startWorker({ stateDir, vars = {}, outbound } = {}) {
       mf.dispatchFetch(`http://localhost${path}`, {
         headers: { accept: "text/html", ...headers },
       }),
+    /** Any request, e.g. fetch("/api/x", { method: "POST", headers, body }). */
+    fetch: (path, init) => mf.dispatchFetch(`http://localhost${path}`, init),
     dispose: () => mf.dispose(),
   };
 }

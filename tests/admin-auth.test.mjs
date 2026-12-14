@@ -3,50 +3,24 @@
 // half is served as the Access team's key set.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { exportJWK, generateKeyPair, SignJWT } from "jose";
+import { generateKeyPair, SignJWT } from "jose";
+import {
+  accessHeader,
+  audience,
+  createAccessTeam,
+  keyId,
+  ownerEmail,
+  teamDomain,
+} from "./support/access.mjs";
 import { createDatabaseState, startWorker } from "./support/worker.mjs";
 
-const teamDomain = "https://test-team.cloudflareaccess.com";
-const audience = "test-admin-aud";
-const ownerEmail = "owner@example.com";
-const keyId = "test-key";
-
 let state;
-let accessKey;
+let team;
 let attackerKey;
-let certsRequests = 0;
 
-async function accessKeySet() {
-  const jwk = await exportJWK(accessKey.publicKey);
-  return { keys: [{ ...jwk, kid: keyId, alg: "RS256", use: "sig" }] };
-}
-
-function accessOutbound(request) {
-  const url = new URL(request.url);
-  if (url.origin === teamDomain && url.pathname === "/cdn-cgi/access/certs") {
-    certsRequests += 1;
-    return accessKeySet().then((keys) => Response.json(keys));
-  }
-  return new Response(`Unexpected outbound request to ${request.url}`, { status: 599 });
-}
-
-async function signToken({
-  email = ownerEmail,
-  aud = audience,
-  iss = teamDomain,
-  expiresAt = "5m",
-  key = accessKey.privateKey,
-  claims = {},
-} = {}) {
-  const payload = email === null ? { ...claims } : { email, ...claims };
-  return new SignJWT(payload)
-    .setProtectedHeader({ alg: "RS256", kid: keyId })
-    .setIssuer(iss)
-    .setAudience(aud)
-    .setIssuedAt(Math.floor(Date.now() / 1000) - 120)
-    .setExpirationTime(expiresAt)
-    .sign(key);
-}
+const signToken = (options) => team.signToken(options);
+const accessKeySet = () => team.keySet();
+const accessOutbound = (request) => team.outbound(request);
 
 function unsignedToken(payload) {
   const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -64,12 +38,11 @@ async function hmacToken() {
     .sign(secret);
 }
 
-const accessHeader = (token) => ({ "cf-access-jwt-assertion": token });
 const adminPaths = ["/admin", "/api/admin/session"];
 
 before(async () => {
   state = createDatabaseState();
-  accessKey = await generateKeyPair("RS256", { extractable: true });
+  team = await createAccessTeam();
   attackerKey = await generateKeyPair("RS256", { extractable: true });
 });
 
@@ -137,7 +110,7 @@ describe("with Access configured", () => {
     const session = await worker.get("/api/admin/session", accessHeader(token));
     assert.equal(session.status, 200);
     assert.deepEqual(await session.json(), { email: ownerEmail });
-    assert.ok(certsRequests > 0, "keys must come from the Access team domain");
+    assert.ok(team.certsRequests > 0, "keys must come from the Access team domain");
   });
 
   const rejected = {
