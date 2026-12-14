@@ -143,6 +143,15 @@ function JournalEntryDocument({ entry }: { entry: JournalEntry }) {
                   <p className="document-lede">{entry.summary}</p>
                 </>
               ),
+              // Links to other sites open in a new tab so readers keep their place.
+              a: ({ href, children }) =>
+                href?.startsWith("http") ? (
+                  <a href={href} target="_blank" rel="noreferrer">
+                    {children}
+                  </a>
+                ) : (
+                  <a href={href}>{children}</a>
+                ),
             }}
           >
             {contentState.markdown}
