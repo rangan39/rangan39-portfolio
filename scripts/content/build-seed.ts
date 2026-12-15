@@ -119,5 +119,10 @@ statements.push(
     "SELECT slug, title, date, summary, body_markdown, status, 'seeded', 'seed', updated_at FROM journal_posts AS post " +
     "WHERE NOT EXISTS (SELECT 1 FROM journal_post_revisions AS revision WHERE revision.slug = post.slug);",
 );
+statements.push(
+  "INSERT INTO page_revisions (page_id, title, lede_markdown, body_markdown, reason, saved_by, saved_at) " +
+    "SELECT id, title, lede_markdown, body_markdown, 'seeded', 'seed', updated_at FROM pages AS page " +
+    "WHERE NOT EXISTS (SELECT 1 FROM page_revisions AS revision WHERE revision.page_id = page.id);",
+);
 
 process.stdout.write(`${statements.join("\n")}\n`);

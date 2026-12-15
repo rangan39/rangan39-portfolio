@@ -34,7 +34,7 @@ export async function PUT(request: Request, { params }: Context) {
   const checked = validateEntry({ ...body, id }, { isLink: current.kind === "link" });
   if (!checked.ok) return invalid(checked.errors);
 
-  const saved = await updateEntry(env.DB, id, checked.value);
+  const saved = await updateEntry(env.DB, id, checked.value, write.admin.email);
   if (saved === "not-found") return missing(id);
   if (saved === "no-folder") return invalid({ folderId: "That folder doesn't exist." });
 
@@ -48,7 +48,7 @@ export async function DELETE(request: Request, { params }: Context) {
   if (write instanceof Response) return write;
 
   const { id } = await params;
-  const outcome = await deleteEntry(env.DB, id);
+  const outcome = await deleteEntry(env.DB, id, write.admin.email);
   if (outcome === "not-found") return missing(id);
   if (outcome === "built-in") return problem(409, `"${id}" is built into the site. Unpublish it to hide it instead.`);
   if (outcome === "published") return problem(409, `"${id}" is published. Unpublish it before deleting it.`);

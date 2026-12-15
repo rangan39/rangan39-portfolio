@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { AdminShell } from "../../../../components/admin/admin-shell";
 import { PageEditor } from "../../../../components/admin/page-editor";
 import { requireAdmin } from "../../../../lib/auth/admin";
-import { getEntryForAdmin, getPageForAdmin } from "../../../../lib/content/site-admin-repository";
+import { getEntryForAdmin, getPageForAdmin, listPageRevisions } from "../../../../lib/content/site-admin-repository";
 
 export const metadata: Metadata = {
   title: "page · admin",
@@ -20,6 +20,7 @@ export default async function AdminProjectPage({ params }: { params: Promise<{ i
   if (!page || !page.entryId) notFound();
   const entry = await getEntryForAdmin(env.DB, page.entryId);
   if (!entry) notFound();
+  const revisions = await listPageRevisions(env.DB, id);
 
   return (
     <AdminShell
@@ -34,6 +35,7 @@ export default async function AdminProjectPage({ params }: { params: Promise<{ i
     >
       <PageEditor
         pageId={id}
+        initialRevisions={revisions}
         eyebrow={entry.name}
         initial={{ title: page.title, ledeMarkdown: page.ledeMarkdown, bodyMarkdown: page.bodyMarkdown }}
         project
