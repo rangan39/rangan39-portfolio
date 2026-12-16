@@ -1,3 +1,4 @@
+import { journalPostHref } from "../../lib/content/routes";
 import { qrngJournalSlug, type QrngRun } from "../../lib/qrng";
 import { Ext, machineColors, percent } from "./shared";
 
@@ -249,7 +250,7 @@ export function FairnessCheck({ runs }: { runs: QrngRun[] }) {
         </ul>
       </details>
 
-      <a className="qrng-check-more" href={`#journal/${qrngJournalSlug}`}>
+      <a className="qrng-check-more" href={journalPostHref(qrngJournalSlug)}>
         Why do real machines tilt? Read the write-up →
       </a>
     </div>

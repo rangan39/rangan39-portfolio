@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { journalPostHref } from "../../lib/content/routes";
 import { useCallback, useDeferredValue, useEffect, useState } from "react";
 import {
   postLimits,
@@ -273,8 +274,8 @@ export function PostEditor({
             />
             <span className="admin-field-hint" id="slug-hint">
               {mode === "edit"
-                ? `/#journal/${fields.slug} · fixed once created`
-                : `/#journal/${fields.slug || "…"}`}
+                ? `/journal/${fields.slug} · fixed once created`
+                : `/journal/${fields.slug || "…"}`}
             </span>
             {fieldError("slug")}
           </div>
@@ -412,7 +413,7 @@ export function PostEditor({
         </p>
 
         {mode === "edit" && status === "published" ? (
-          <Link className="admin-link" href={`/#journal/${encodeURIComponent(initial.slug)}`}>
+          <Link className="admin-link" href={journalPostHref(initial.slug)}>
             view on site ↗
           </Link>
         ) : null}
