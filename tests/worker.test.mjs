@@ -35,7 +35,7 @@ test("server-renders the public portfolio from D1", async () => {
   assert.match(html, /email\.txt/);
   assert.match(html, /projects\//);
   assert.match(html, /journal\//);
-  assert.match(html, /2 entries/, "journal folder meta should count published posts");
+  assert.match(html, /1 entry\b/, "journal folder meta should count published posts, in the singular for one");
   assert.doesNotMatch(html, /agentic systems/, "about.txt's text ships only at /about");
   assert.match(html, /<a class="vault-kind vault-kind-link" href="\/admin">admin<\/a>/);
   assert.doesNotMatch(html, /work\/|contact\//);
@@ -45,7 +45,7 @@ test("server-renders the public portfolio from D1", async () => {
 
 test("every entry, folder and journal post has a server-rendered path", async () => {
   const cases = [
-    ["/quantumRng", /<title>quantum-rng\.app · r39<\/title>/, /formulas that only look random/],
+    ["/quantumRng", /<title>quantum-rng\.app · r39<\/title>/, /Truly Random, Slightly Biased: Measuring Qubit Bias on IBM Quantum Hardware/],
     ["/about", /<title>about\.txt · r39<\/title>/, /agentic systems/],
     ["/projects", /<title>projects\/ · r39<\/title>/, /quantum-rng\.app/],
     ["/journal", /<title>index\.md · r39<\/title>/, /href="\/journal\/neurips-2026-what-counts-as-progress"/],
@@ -120,7 +120,7 @@ test("drafts never reach visitors", async () => {
     for (const leaked of ["Secret Draft", "draft-entry.txt", "hidden-folder/", "child-of-draft"]) {
       assert.ok(!html.includes(leaked), `"${leaked}" leaked into the public page`);
     }
-    assert.match(html, /2 entries/, "draft posts must not count toward the journal total");
+    assert.match(html, /1 entry\b/, "draft posts must not count toward the journal total");
 
     const draftBody = await get("/api/journal/secret-draft");
     assert.equal(draftBody.status, 404);

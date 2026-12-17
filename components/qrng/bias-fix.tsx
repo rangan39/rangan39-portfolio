@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { type QrngRun } from "../../lib/qrng";
+import { formatPValue, significanceLevel, twoSidedPValue } from "../../lib/qrng-stats";
 import { percent } from "./shared";
-import { FairnessDotChart } from "./fairness";
+import { BiasDotChart } from "./bias-check";
 
 type CleanedQubit = { fraction: number; kept: number; sigmas: number };
 
@@ -33,11 +34,11 @@ function cleanRun(run: QrngRun): CleanedQubit[] {
   });
 }
 
-export function TiltFix({ runs }: { runs: QrngRun[] }) {
+export function BiasFix({ runs }: { runs: QrngRun[] }) {
   const [showCleaned, setShowCleaned] = useState(true);
   const cleaned = runs.map((run) => ({ run, qubits: cleanRun(run) }));
 
-  // Demo on the most tilted qubit across all machines.
+  // Demo on the most biased qubit across all machines.
   const worst = runs
     .flatMap((run) =>
       run.stats.onesFractionByQubit.map((fraction, qubit) => ({
@@ -61,9 +62,21 @@ export function TiltFix({ runs }: { runs: QrngRun[] }) {
     (sum, { qubits }) => sum + qubits.reduce((qubitSum, qubit) => qubitSum + qubit.kept, 0),
     0,
   );
-  const worstAfter = Math.max(
-    ...cleaned.flatMap(({ qubits }) => qubits.map((qubit) => Math.abs(qubit.sigmas))),
-  );
+  const worstAfter = cleaned
+    .flatMap(({ run, qubits }) =>
+      qubits.map((cleanedQubit, qubit) => ({
+        run,
+        qubit,
+        before: run.stats.onesFractionByQubit[qubit],
+        ...cleanedQubit,
+      })),
+    )
+    .reduce((most, cell) => (Math.abs(cell.sigmas) > Math.abs(most.sigmas) ? cell : most));
+  const checkCount = runs.length * 8;
+  const worstAfterP = twoSidedPValue(worstAfter.sigmas);
+  // Chance that at least one of the checks lands this far out by luck alone.
+  const chanceAnyThisFar = 1 - (1 - worstAfterP) ** checkCount;
+  const survivesCorrection = worstAfterP < significanceLevel / checkCount;
 
   // Chart input: the cleaned bits drawn the same way as step 4.
   const chartRuns: QrngRun[] = showCleaned
@@ -84,7 +97,7 @@ export function TiltFix({ runs }: { runs: QrngRun[] }) {
       <div className="qrng-pairs">
         <p className="qrng-label">
           the first {demoBits.length} results of qubit {worst.qubit} on {worst.run.backend},
-          the most tilted qubit
+          the most biased qubit
         </p>
         <ol aria-label="Pairs of results and what each becomes">
           {demoPairs.map(([first, second], index) => {
@@ -127,23 +140,33 @@ export function TiltFix({ runs }: { runs: QrngRun[] }) {
           after the fix
         </button>
       </div>
-      <FairnessDotChart runs={chartRuns} />
+      <BiasDotChart runs={chartRuns} />
 
       <p className="qrng-check-note">
         <strong>The cost:</strong> it kept {totalKept.toLocaleString("en-US")} of{" "}
         {totalBits.toLocaleString("en-US")} bits ({Math.round((totalKept / totalBits) * 100)}%).
-        Most pairs are <code>00</code> or <code>11</code> and get thrown away, so
-        fair bits are slower to make. The band is wider after the fix because
+        At least half the pairs are <code>00</code> or <code>11</code> and get
+        thrown away, and each kept pair turns two results into one bit, so
+        unbiased bits are slower to make. The band is wider after the fix because
         there are fewer bits, so luck has more room.
       </p>
       <p className="qrng-check-note">
-        <strong>The catch:</strong> the trick assumes each result is independent
-        of the last and the tilt stays the same. After the fix, the most
-        tilted qubit sits at {worstAfter.toFixed(1)} standard deviations from
-        50%,{" "}
-        {worstAfter > 2.5
-          ? "near the edge of ordinary luck for this many checks. That could be chance, or a tilt that drifted during the run, which the trick can't remove. Real generators add stronger extractors for exactly this reason."
-          : "within ordinary luck for this many checks."}
+        <strong>The catch:</strong> look at qubit {worstAfter.qubit} on{" "}
+        {worstAfter.run.backend}. It came out 1 {percent(worstAfter.before)} of
+        the time before the fix and {percent(worstAfter.fraction)} after (
+        {formatPValue(worstAfterP)}),{" "}
+        {worstAfterP < significanceLevel
+          ? "past the 1% cutoff from step 4"
+          : "inside the 1% cutoff from step 4"}
+        . The fix didn&apos;t add a bias: if each result is independent of
+        the last, its output is unbiased no matter what goes in. But it kept only{" "}
+        {worstAfter.kept.toLocaleString("en-US")} bits for this qubit, so luck
+        has more room, and with {checkCount} qubits checked, one landing this
+        far out happens about 1 time in{" "}
+        {Math.max(1, Math.round(1 / chanceAnyThisFar))} by chance alone.{" "}
+        {survivesCorrection
+          ? "It also survives the Bonferroni correction, which is rare enough to suspect something real: results that depend on the one before, or a bias that drifted during the run. The trick can't remove either, which is why real generators use stronger extractors."
+          : "It doesn't survive the Bonferroni correction, so it's most likely luck. If it isn't, the cause would be results that depend on the one before, or a bias that drifted during the run. The trick can't remove either, which is why real generators use stronger extractors."}
       </p>
     </div>
   );
