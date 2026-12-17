@@ -1038,11 +1038,11 @@ button {
   outline-offset: 4px;
 }
 
-.qrng-fairness {
+.qrng-bias {
   margin: 0;
 }
 
-.qrng-fairness ol {
+.qrng-bias ol {
   display: grid;
   gap: 8px;
   margin: 0;
@@ -1050,8 +1050,8 @@ button {
   list-style: none;
 }
 
-.qrng-fairness li,
-.qrng-fairness-axis {
+.qrng-bias li,
+.qrng-bias-axis {
   display: grid;
   grid-template-columns: 64px 1fr 132px;
   align-items: center;
@@ -1060,47 +1060,47 @@ button {
   font-size: 11px;
 }
 
-.qrng-fairness li strong {
+.qrng-bias li strong {
   color: var(--paper);
   font-weight: 400;
   text-align: right;
 }
 
-.qrng-fairness li.is-outside span:first-child,
-.qrng-fairness li.is-outside strong {
+.qrng-bias li.is-outside span:first-child,
+.qrng-bias li.is-outside strong {
   color: var(--amber);
 }
 
-.qrng-fairness-axis {
+.qrng-bias-axis {
   margin-bottom: 8px;
 }
 
-.qrng-fairness-scale {
+.qrng-bias-scale {
   position: relative;
   height: 14px;
 }
 
-.qrng-fairness-scale span {
+.qrng-bias-scale span {
   position: absolute;
   transform: translateX(-50%);
   color: var(--faint);
   font-size: 10px;
 }
 
-.qrng-fairness-track {
+.qrng-bias-track {
   position: relative;
   height: 18px;
   border-bottom: 1px solid var(--line);
 }
 
-.qrng-fairness-band {
+.qrng-bias-band {
   position: absolute;
   top: 0;
   bottom: 0;
   background: rgba(52, 211, 153, 0.14);
 }
 
-.qrng-fairness-mid {
+.qrng-bias-mid {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -1108,7 +1108,7 @@ button {
   background: var(--line-strong);
 }
 
-.qrng-fairness-dot {
+.qrng-bias-dot {
   position: absolute;
   top: 50%;
   width: 10px;
@@ -1118,26 +1118,26 @@ button {
   transform: translate(-50%, -50%);
 }
 
-.qrng-fairness-dot.is-outside {
+.qrng-bias-dot.is-outside {
   box-shadow:
     0 0 0 2px #0b0b0b,
     0 0 0 3px currentColor;
   color: var(--paper);
 }
 
-.qrng-fairness figcaption {
+.qrng-bias figcaption {
   margin-top: 16px;
   color: #b9b5ad;
   font-size: 12px;
   line-height: 1.7;
 }
 
-.qrng-fairness figcaption strong {
+.qrng-bias figcaption strong {
   color: var(--amber);
   font-weight: 500;
 }
 
-.qrng-fairness figcaption a,
+.qrng-bias figcaption a,
 .qrng-preview-note a {
   color: var(--amber);
 }
@@ -1148,8 +1148,8 @@ button {
   }
 
 
-  .qrng-fairness li,
-  .qrng-fairness-axis {
+  .qrng-bias li,
+  .qrng-bias-axis {
     grid-template-columns: 54px 1fr 108px;
     gap: 8px;
   }
@@ -1969,7 +1969,7 @@ button {
 
 .qrng-footer {
   display: grid;
-  grid-template-columns: 2fr 1fr;
+  grid-template-columns: 1fr;
   gap: 12px;
   margin-top: 12px;
 }
@@ -2047,7 +2047,7 @@ button {
   min-width: 0;
 }
 
-.qrng-fairness-legend {
+.qrng-bias-legend {
   display: flex;
   flex-wrap: wrap;
   gap: 18px;
@@ -2058,19 +2058,19 @@ button {
   font-size: 11px;
 }
 
-.qrng-fairness-legend li {
+.qrng-bias-legend li {
   display: inline-flex;
   align-items: center;
   gap: 7px;
 }
 
-.qrng-fairness-swatch {
+.qrng-bias-swatch {
   width: 9px;
   height: 9px;
   border-radius: 50%;
 }
 
-.qrng-fairness-values {
+.qrng-bias-values {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
@@ -2078,11 +2078,11 @@ button {
   text-align: right;
 }
 
-.qrng-fairness li .qrng-fairness-values strong {
+.qrng-bias li .qrng-bias-values strong {
   font-weight: 400;
 }
 
-.qrng-fairness-dot {
+.qrng-bias-dot {
   opacity: 0.9;
 }
 
@@ -2229,87 +2229,73 @@ button {
   color: var(--amber);
 }
 
-.qrng-how {
-  border: 1px solid var(--line);
-  padding: 12px 16px;
+
+
+
+
+
+.qrng-intro {
+  margin: 16px 0 28px;
   color: #b9b5ad;
-  font-size: 12px;
-  line-height: 1.7;
+  font-size: 13px;
+  line-height: 1.8;
 }
 
-.qrng-how summary {
-  cursor: pointer;
-  color: var(--paper);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.qrng-how p {
-  margin: 12px 0 0;
-}
-
-.qrng-how ul {
+.qrng-why {
   display: grid;
-  gap: 6px;
-  margin: 12px 0 0;
+  gap: 10px;
+  border-top: 1px solid var(--line-strong);
+  padding-top: 18px;
+}
+
+.qrng-why ul,
+.qrng-uses ul,
+.qrng-method ul {
+  display: grid;
+  gap: 8px;
   padding-left: 18px;
   list-style: disc;
 }
 
-.qrng-how strong {
+.qrng-why strong,
+.qrng-uses strong,
+.qrng-method strong {
   color: var(--paper);
   font-weight: 500;
 }
 
-.qrng-check-more {
-  justify-self: start;
-  color: var(--amber);
-  font-size: 12px;
+.qrng-uses {
+  display: grid;
+  gap: 12px;
 }
 
-.qrng-how summary {
-  display: flex;
-  align-items: center;
+.qrng-method {
+  display: grid;
   gap: 10px;
-  list-style: none;
+  border-bottom: 1px solid var(--line-strong);
+  padding-bottom: 18px;
 }
 
-.qrng-how summary::-webkit-details-marker {
-  display: none;
-}
 
-.qrng-how summary::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  flex: 0 0 auto;
-  border-right: 1.5px solid var(--amber);
-  border-bottom: 1.5px solid var(--amber);
-  transform: rotate(-45deg);
-  transition: transform 0.2s;
-}
 
-.qrng-how[open] summary::before {
-  transform: rotate(45deg);
-}
 
-.qrng-fairness-key {
+
+.qrng-bias-key {
   margin: 0 0 12px;
   color: #b9b5ad;
   font-size: 12px;
   line-height: 1.6;
 }
 
-.qrng-fairness-scale span:first-child {
+.qrng-bias-scale span:first-child {
   transform: none;
 }
 
-.qrng-fairness-scale span:last-child {
+.qrng-bias-scale span:last-child {
   transform: translateX(-100%);
 }
 
-.qrng-fairness-scale span {
+.qrng-bias-scale span {
   white-space: nowrap;
 }
 
@@ -2426,8 +2412,8 @@ button {
   border-radius: 2px;
 }
 
-.qrng-fairness-dot,
-.qrng-fairness-band {
+.qrng-bias-dot,
+.qrng-bias-band {
   transition: left 0.5s ease, width 0.5s ease;
 }
 
@@ -3051,4 +3037,108 @@ button {
   .admin-log-details {
     grid-column: 1 / -1;
   }
+}
+
+/*
+ * Quantum RNG page readability. Same palette and fonts as the rest of the
+ * site, one step larger and brighter: the page is long-form reading, and its
+ * smallest labels were 10px at about 2:1 contrast. Muted and faint text keep
+ * their order (body > muted > faint) but all clear WCAG AA (4.5:1).
+ */
+.qrng-story,
+.qrng-intro {
+  --muted: #9a968e;
+  --faint: #8f8b84;
+}
+
+.qrng-intro,
+.qrng-findings,
+.qrng-check-note,
+.qrng-bias-key {
+  color: #c9c5bd;
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.qrng-step-heading p {
+  color: #c9c5bd;
+  font-size: 15px;
+  line-height: 1.75;
+}
+
+.qrng-label,
+.qrng-bias-scale span,
+.qrng-number-axis {
+  font-size: 11px;
+}
+
+.qrng-verdicts td span,
+.qrng-number-card figcaption small {
+  font-size: 12px;
+}
+
+.qrng-verdicts td span {
+  display: block;
+}
+
+.qrng-code {
+  font-size: 13px;
+}
+
+/* Expandable "how it works" sections in steps 4 and 5. */
+.qrng-more {
+  border: 1px solid var(--line-strong);
+  padding: 0 16px;
+}
+
+.qrng-more summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--amber);
+  font-size: 13px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.qrng-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.qrng-more summary::before {
+  content: "+";
+  width: 1ch;
+  color: var(--amber);
+}
+
+.qrng-more[open] summary::before {
+  content: "−";
+}
+
+.qrng-more summary:focus-visible {
+  outline: 1px solid var(--amber);
+  outline-offset: 3px;
+}
+
+.qrng-more[open] {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 16px;
+}
+
+.qrng-more ul {
+  display: grid;
+  gap: 8px;
+  padding-left: 18px;
+  list-style: disc;
+}
+
+.qrng-more strong {
+  color: var(--paper);
+  font-weight: 500;
+}
+
+.qrng-more .qrng-code {
+  margin: 0;
 }

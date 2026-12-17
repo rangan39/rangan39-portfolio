@@ -32,7 +32,7 @@ export function QuantumCircuitDiagram({
       <svg
         viewBox={`0 0 560 ${height}`}
         role="img"
-        aria-label="Circuit: each of 8 qubits starts at 0, goes through an H gate, then is measured into one of 8 classical bits."
+        aria-label="Circuit: each of 8 qubits starts at 0, goes through a Hadamard gate, then is measured into one of 8 classical bits."
       >
         <rect
           className={`qrng-circuit-highlight${hadamardActive ? " is-active" : ""}`}
@@ -104,7 +104,7 @@ export function QuantumCircuitDiagram({
           start
         </text>
         <text className="qrng-circuit-column" x={circuitColumns.hadamard} y={classicalY + 14} textAnchor="middle">
-          ① H gate
+          ① Hadamard
         </text>
         <text className="qrng-circuit-column" x={circuitColumns.measure} y={classicalY + 14} textAnchor="middle">
           ② measure

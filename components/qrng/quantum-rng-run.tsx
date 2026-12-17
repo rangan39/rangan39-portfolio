@@ -2,13 +2,12 @@
 
 import { useEffect, useState, type ComponentType } from "react";
 import { type BlochSphereProps } from "./bloch-sphere";
-import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Footprints, Play, RotateCcw } from "lucide-react";
-import { useSiteContent } from "../site-content";
-import { qrngJournalSlug, type QrngRun } from "../../lib/qrng";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Footprints, Play, RotateCcw } from "lucide-react";
+import { type QrngRun } from "../../lib/qrng";
 import { type QuantumPreviewPhase, formatRunDate, toQubitBits, Ext } from "./shared";
 import { QuantumCircuitDiagram } from "./circuit-diagram";
-import { FairnessCheck, WholeNumberCheck } from "./fairness";
-import { TiltFix } from "./tilt-fix";
+import { BiasCheck, BiasSource, UniformityCheck } from "./bias-check";
+import { BiasFix } from "./bias-fix";
 
 
 type ReplayStep = {
@@ -36,14 +35,14 @@ function buildStepSequence(bitstring: string): ReplayStep[] {
     {
       phase: "hadamard",
       revealedQubitCount: 0,
-      title: "Apply H",
-      detail: "The H gate tips each arrow from the top onto the equator.",
+      title: "Apply the Hadamard gate",
+      detail: "The Hadamard gate tips each arrow from the top onto the equator.",
     },
     {
       phase: "superposition",
       revealedQubitCount: 0,
       title: "Superposition",
-      detail: "On its side, each qubit has an exact 50/50 chance of 0 or 1. Drag to look around.",
+      detail: "On its side, each qubit ideally has a 50/50 chance of 0 or 1. Drag to look around.",
     },
     ...measureSteps,
   ];
@@ -90,9 +89,6 @@ function StepperBar({
 const placeValues = [128, 64, 32, 16, 8, 4, 2, 1] as const;
 
 export function QuantumRngRun({ runs }: { runs: QrngRun[] }) {
-  const qrngJournalEntry = useSiteContent().journalEntries.find(
-    (entry) => entry.slug === qrngJournalSlug,
-  );
   const [backend, setBackend] = useState(runs[0].backend);
   const run = runs.find((candidate) => candidate.backend === backend) ?? runs[0];
   const [shotIndex, setShotIndex] = useState<number | null>(null);
@@ -149,8 +145,8 @@ export function QuantumRngRun({ runs }: { runs: QrngRun[] }) {
 
   const flipStatus = {
     idle: "All 8 arrows point up: every qubit is a definite 0.",
-    hadamard: "Applying the H gate: tipping each arrow onto its side…",
-    superposition: "Each qubit now has an equal chance of 0 or 1.",
+    hadamard: "Applying the Hadamard gate: tipping each arrow onto its side…",
+    superposition: "Each qubit now ideally has an equal chance of 0 or 1.",
     measurement: "Measuring: each arrow snaps up (0) or down (1)…",
     complete: `Measured. Every bit came from a real quantum computer, ${run.backend}.`,
   }[phase];
@@ -273,8 +269,9 @@ export function QuantumRngRun({ runs }: { runs: QrngRun[] }) {
               <strong><Ext href="https://en.wikipedia.org/wiki/Quantum_circuit">circuit</Ext></strong>. Read it left to
               right, like time passing. Each line is one{" "}
               <Ext href="https://en.wikipedia.org/wiki/Qubit">qubit</Ext>, and every qubit starts at 0. It goes
-              through an{" "}
-              <strong><Ext href="https://en.wikipedia.org/wiki/Quantum_logic_gate#Hadamard_gate">H gate</Ext></strong>,
+              through a{" "}
+              <strong><Ext href="https://en.wikipedia.org/wiki/Quantum_logic_gate#Hadamard_gate">Hadamard gate</Ext></strong>{" "}
+              (the <strong>H</strong> box),
               which puts it in a 50/50{" "}
               <Ext href="https://en.wikipedia.org/wiki/Quantum_superposition">superposition</Ext>, and then a{" "}
               <Ext href="https://en.wikipedia.org/wiki/Measurement_in_quantum_mechanics">measurement</Ext> (the meter
@@ -307,8 +304,11 @@ export function QuantumRngRun({ runs }: { runs: QrngRun[] }) {
             <p>
               The circuit is written in{" "}
               <strong><Ext href="https://www.ibm.com/quantum/qiskit">Qiskit</Ext></strong>,
-              IBM&apos;s Python toolkit for quantum computers. Three lines build it; three
-              more send it to a real machine. I ran the same circuit once on{" "}
+              IBM&apos;s Python toolkit for quantum computers. A laptop simulator
+              can run it too, but a simulator picks its 0s and 1s with an
+              ordinary formula, which is the very thing this is meant to avoid.
+              So three lines build the circuit, and three more send it to a real
+              machine. I ran the same circuit once on{" "}
               {runs.length > 1 ? `each of ${runs.length} IBM machines` : run.backend},
               and this page replays those results. Nothing on this page is
               live.
@@ -389,11 +389,11 @@ export function QuantumRngRun({ runs }: { runs: QrngRun[] }) {
               how it came out. A qubit is the
               quantum version of a bit. Each arrow below is one qubit, drawn
               on a <Ext href="https://en.wikipedia.org/wiki/Bloch_sphere">Bloch sphere</Ext>: pointing up means 0,
-              pointing down means 1. A gate called{" "}
-              <strong>H</strong> tips the arrow onto its side, where it&apos;s
-              genuinely undecided, with an exact 50/50 chance of either.
-              Measuring it makes it snap up or down, and nothing decides which
-              until that moment.
+              pointing down means 1. The <strong>Hadamard gate</strong> tips
+              the arrow onto its side, where, ideally,
+              it has a 50/50 chance of either. Measuring it makes it snap up
+              or down, and in standard quantum mechanics the outcome isn&apos;t
+              set until that moment.
             </p>
           </div>
         </div>
@@ -508,9 +508,9 @@ export function QuantumRngRun({ runs }: { runs: QrngRun[] }) {
         <div className="qrng-step-heading">
           <span className="qrng-step-number">step 04</span>
           <div>
-            <h3 id="qrng-step-check">Check: Is It Actually Fair?</h3>
+            <h3 id="qrng-step-check">Check: Is Each Qubit Unbiased?</h3>
             <p>
-              If a qubit is truly fair, it should come out 1 about half the
+              If a qubit is unbiased, it should come out 1 about half the
               time, like a fair coin. One result can&apos;t show that, so I ran
               the circuit {run.shots.toLocaleString("en-US")} times on{" "}
               {runs.length > 1 ? `each of ${runs.length} machines` : run.backend}{" "}
@@ -518,14 +518,14 @@ export function QuantumRngRun({ runs }: { runs: QrngRun[] }) {
             </p>
           </div>
         </div>
-        <FairnessCheck runs={runs} />
+        <BiasCheck runs={runs} />
       </section>
 
       <section className="qrng-step" aria-labelledby="qrng-step-numbers">
         <div className="qrng-step-heading">
           <span className="qrng-step-number">step 05</span>
           <div>
-            <h3 id="qrng-step-numbers">Check the Whole Numbers</h3>
+            <h3 id="qrng-step-numbers">Check: Are the Numbers Uniform?</h3>
             <p>
               Step 4 checked each qubit on its own. This checks the finished
               numbers. There are 256 possible numbers (0 to 255), so in{" "}
@@ -536,42 +536,113 @@ export function QuantumRngRun({ runs }: { runs: QrngRun[] }) {
             </p>
           </div>
         </div>
-        <WholeNumberCheck runs={runs} />
+        <UniformityCheck runs={runs} />
+      </section>
+
+      <section className="qrng-step" aria-labelledby="qrng-step-source">
+        <div className="qrng-step-heading">
+          <span className="qrng-step-number">step 06</span>
+          <div>
+            <h3 id="qrng-step-source">Where Does the Bias Come From?</h3>
+            <p>
+              The physics is still random; the bias comes from the machine.
+              Two things can push a qubit off 50/50:
+            </p>
+          </div>
+        </div>
+        <BiasSource runs={runs} />
       </section>
 
       <section className="qrng-step" aria-labelledby="qrng-step-fix">
         <div className="qrng-step-heading">
-          <span className="qrng-step-number">step 06</span>
+          <span className="qrng-step-number">step 07</span>
           <div>
-            <h3 id="qrng-step-fix">Fix the Tilt</h3>
+            <h3 id="qrng-step-fix">Remove the Bias</h3>
             <p>
-              A tilted qubit can still give perfectly fair bits with a trick
+              A biased qubit can still give unbiased bits with a trick
               from 1951, the{" "}
               <Ext href="https://en.wikipedia.org/wiki/Randomness_extractor#Von_Neumann_extractor">von Neumann extractor</Ext>
               . Take a qubit&apos;s results two at a time. If the pair is{" "}
               <code>01</code>, write down 0. If it&apos;s <code>10</code>,
               write down 1. If it&apos;s <code>00</code> or <code>11</code>,
               throw it away. Even if 1s are more common, <code>01</code> and{" "}
-              <code>10</code> are exactly as likely as each other, so whatever
-              comes out is fair.
+              <code>10</code> are equally likely as long as each result is
+              independent of the one before, so the output is unbiased under that
+              assumption.
             </p>
           </div>
         </div>
-        <TiltFix runs={runs} />
+        <BiasFix runs={runs} />
+      </section>
+
+      <section className="qrng-step" aria-labelledby="qrng-step-uses">
+        <div className="qrng-step-heading">
+          <span className="qrng-step-number">step 08</span>
+          <div>
+            <h3 id="qrng-step-uses">What It&apos;s Good For</h3>
+            <p>
+              The randomness itself is real, but a random number from a cloud
+              quantum computer is rarely the most useful thing here. What the
+              experiment measures is.
+            </p>
+          </div>
+        </div>
+        <div className="qrng-uses qrng-check">
+          <p className="qrng-label">where it helps</p>
+          <ul className="qrng-check-note">
+            <li>
+              <strong>Checking hardware.</strong> With just one gate and a
+              measurement, the results mostly reflect state preparation and
+              readout, which most quantum programs rely on. Running
+              this before choosing a machine, or daily on the same one, shows
+              which qubits are biased and whether that drifts.
+            </li>
+            <li>
+              <strong>Public randomness.</strong> Some jobs need random numbers
+              everyone can see but nobody could have rigged: lottery draws,
+              picking which records get audited, assigning people in a trial.
+              The{" "}
+              <Ext href="https://csrc.nist.gov/projects/interoperable-randomness-beacons">NIST randomness beacon</Ext>{" "}
+              publishes numbers for exactly this. These runs come with job IDs
+              and timestamps, but you still have to trust IBM and me. Removing
+              that trust is what{" "}
+              <strong>certified randomness</strong> does: a 2025 experiment by
+              Quantinuum and JPMorgan used a quantum computer to produce random
+              numbers that can be checked mathematically, not taken on faith.
+            </li>
+            <li>
+              <strong>Judging quantum randomness claims.</strong> The checks on
+              this page (bias per bit, uniformity of the numbers, the cost of
+              cleaning up) are the same questions to ask of any product sold as
+              &ldquo;quantum random.&rdquo;
+            </li>
+          </ul>
+          <p className="qrng-label">where it doesn&apos;t</p>
+          <ul className="qrng-check-note">
+            <li>
+              <strong>Passwords and encryption keys.</strong> Keys need to be
+              secret, not just unpredictable. These bits passed through
+              IBM&apos;s systems and are now published on this page.
+            </li>
+            <li>
+              <strong>Everyday randomness.</strong> Your computer&apos;s own
+              generator is already unpredictable enough for nearly everything,
+              and far faster: one unbiased bit here cost a trip through a queue at
+              IBM&apos;s data center.
+            </li>
+          </ul>
+          <p className="qrng-check-note">
+            <strong>Next:</strong> rerun on another day to see whether the biases
+            from step 4 are still there, compare each bias against IBM&apos;s published
+            calibration data for that day, and try a stronger extractor than von
+            Neumann&apos;s.
+          </p>
+        </div>
       </section>
 
       <footer className="qrng-footer">
-        <a className="qrng-footer-card" href={`#journal/${qrngJournalSlug}`}>
-          <span className="qrng-label">journal · the full story</span>
-          <strong>{qrngJournalEntry?.title ?? "Read the write-up"}</strong>
-          {qrngJournalEntry && <p>{qrngJournalEntry.summary}</p>}
-          <span className="qrng-footer-cta">
-            read the write-up
-            <ArrowRight aria-hidden="true" size={14} strokeWidth={1.75} />
-          </span>
-        </a>
         <a
-          className="qrng-footer-card is-secondary"
+          className="qrng-footer-card"
           href="https://github.com/rangan39/rangan39-portfolio/blob/main/scripts/qrng/qrng.py"
           target="_blank"
           rel="noreferrer"

@@ -100,24 +100,24 @@ test("a revision holds exactly what was saved at the time", async () => {
 
 test("failed saves and duplicate creates leave history alone", async () => {
   const before = (await history()).length;
-  const seededBefore = (await history("quantum-rng-on-real-hardware")).length;
+  const seededBefore = (await history("neurips-2026-what-counts-as-progress")).length;
 
   const invalid = await call("PUT", `/api/admin/journal/${slug}`, post({ date: "not-a-date" }));
   assert.equal(invalid.status, 422);
   await invalid.text();
 
-  const duplicate = await call("POST", "/api/admin/journal", post({ slug: "quantum-rng-on-real-hardware" }));
+  const duplicate = await call("POST", "/api/admin/journal", post({ slug: "neurips-2026-what-counts-as-progress" }));
   assert.equal(duplicate.status, 409);
   await duplicate.text();
 
   assert.equal((await history()).length, before);
-  assert.equal((await history("quantum-rng-on-real-hardware")).length, seededBefore);
+  assert.equal((await history("neurips-2026-what-counts-as-progress")).length, seededBefore);
 });
 
 test("revision ids only resolve within their own post", async () => {
   const [ownRevision] = await history();
   for (const path of [
-    `/api/admin/journal/quantum-rng-on-real-hardware/revisions/${ownRevision.id}`,
+    `/api/admin/journal/neurips-2026-what-counts-as-progress/revisions/${ownRevision.id}`,
     `/api/admin/journal/${slug}/revisions/not-a-number`,
     `/api/admin/journal/${slug}/revisions/999999`,
     "/api/admin/journal/no-such-post/revisions",
