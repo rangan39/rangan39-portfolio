@@ -115,7 +115,7 @@ test("a draft is saved for the admin but invisible to visitors", async () => {
   const visitor = await publicView(draft.slug);
   assert.equal(visitor.apiStatus, 404);
   assert.ok(!visitor.home.includes(draft.title), "draft title leaked onto the home page");
-  assert.match(visitor.home, /2 entries/);
+  assert.match(visitor.home, /1 entry\b/);
 });
 
 test("publishing makes it public; the URL slug can't be changed by the body", async () => {
@@ -136,7 +136,7 @@ test("publishing makes it public; the URL slug can't be changed by the body", as
   assert.equal(visitor.apiStatus, 200);
   assert.match(visitor.apiBody, /Hello from the tests/);
   assert.ok(visitor.home.includes("Admin API Test Post (live)"));
-  assert.match(visitor.home, /3 entries/);
+  assert.match(visitor.home, /2 entries/);
 });
 
 test("published posts can't be deleted until they're unpublished", async () => {
@@ -175,7 +175,7 @@ test("unknown and hostile slugs are 404s, not errors", async () => {
     await del.text();
   }
   const list = await (await request("GET", "/api/admin/journal", { headers: owner })).json();
-  assert.equal(list.posts.length, 2, "the seeded posts are untouched");
+  assert.equal(list.posts.length, 1, "the seeded post is untouched");
 });
 
 test("the admin pages render for the owner and refuse everyone else", async () => {

@@ -39,4 +39,3 @@ export const latestQrngRunPerBackend: QrngRun[] = [
     .values(),
 ].sort((first, second) => first.backend.localeCompare(second.backend));
 
-export const qrngJournalSlug = "quantum-rng-on-real-hardware";

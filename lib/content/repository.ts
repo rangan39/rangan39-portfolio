@@ -26,8 +26,15 @@ type EntryRow = {
 
 const postCountToken = "{posts}";
 
+// "{posts} entries" is the default journal meta; say "1 entry", not "1 entries".
+function withPostCount(meta: string, postCount: number) {
+  return meta
+    .replaceAll(`${postCountToken} entries`, postCount === 1 ? "1 entry" : `${postCount} entries`)
+    .replaceAll(postCountToken, String(postCount));
+}
+
 function toEntry(row: EntryRow, postCount: number): ExplorerEntry | null {
-  const meta = row.meta.replaceAll(postCountToken, String(postCount));
+  const meta = withPostCount(row.meta, postCount);
   const common = { id: row.id, name: row.name, path: row.path, mode: row.mode, meta };
   if (row.target_kind === "link" && row.href) {
     // The admin only accepts http(s) links; this keeps any other value (a
@@ -82,8 +89,7 @@ export async function getPublishedSite(db: D1Database): Promise<SiteContent> {
       id: folder.id,
       name: folder.name,
       meta:
-        folder.meta?.replaceAll(postCountToken, String(postCount)) ??
-        `${children.length} items`,
+        folder.meta === null ? `${children.length} items` : withPostCount(folder.meta, postCount),
       children,
     };
   });
