@@ -4,7 +4,7 @@
 
 Computers need random numbers all the time. They're used to make passwords and encryption keys, shuffle a playlist, and run simulations. Strangely, most of these numbers aren't truly random. A computer is a machine that follows instructions exactly, so it can't just "pick" a number. It uses a formula instead, called a **[pseudo-random number generator](https://en.wikipedia.org/wiki/Pseudorandom_number_generator)**: start from a number called a *[seed](https://en.wikipedia.org/wiki/Random_seed)*, then repeatedly scramble it to produce numbers that look random. They look random, but they aren't: anyone who knows the formula and the seed can predict every number it will ever produce.
 
-I wanted to know whether a computer could produce numbers that *nobody* could predict, not even in principle. Physics has an answer, so I built a [quantum random number generator](https://en.wikipedia.org/wiki/Hardware_random_number_generator) and ran it on three of [IBM's quantum computers](https://www.ibm.com/quantum). You can try the results on the [Quantum RNG page](#quantumRng).
+I wanted to know whether a computer could produce numbers that *nobody* could predict, not even in principle. Physics has an answer, so I built a [quantum random number generator](https://en.wikipedia.org/wiki/Hardware_random_number_generator) and ran it on three of [IBM's quantum computers](https://www.ibm.com/quantum). You can try the results on the [Quantum RNG page](/quantumRng).
 
 ### A Few Ideas First
 
@@ -117,7 +117,7 @@ That's why serious quantum random number generators never use raw measurements d
 
 A classic example is the **[von Neumann trick](https://en.wikipedia.org/wiki/Randomness_extractor#Von_Neumann_extractor)**. Look at bits in pairs. If you get `01`, output 0. If you get `10`, output 1. If you get `00` or `11`, throw the pair away. Even if a coin is biased, `01` and `10` are exactly equally likely, because each is "one heads, one tails" in a different order. So the output is fair, at the cost of throwing many bits away.
 
-I tried it on my recorded results ([step 6 on the project page](#quantumRng) walks through it). It kept 25% of the bits, exactly as the math predicts, and pulled ibm_marrakesh's qubit 0 from 46.7% to 51.9%, back within the range of luck. It isn't perfect, though: the trick assumes each result is independent and the tilt stays constant, and after cleaning, one qubit still sat near the edge of ordinary luck. Real generators use stronger extractors for that reason.
+I tried it on my recorded results ([step 6 on the project page](/quantumRng) walks through it). It kept 25% of the bits, exactly as the math predicts, and pulled ibm_marrakesh's qubit 0 from 46.7% to 51.9%, back within the range of luck. It isn't perfect, though: the trick assumes each result is independent and the tilt stays constant, and after cleaning, one qubit still sat near the edge of ordinary luck. Real generators use stronger extractors for that reason.
 
 ### What I Learned
 

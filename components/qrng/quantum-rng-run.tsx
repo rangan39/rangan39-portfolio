@@ -4,6 +4,7 @@ import { useEffect, useState, type ComponentType } from "react";
 import { type BlochSphereProps } from "./bloch-sphere";
 import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Footprints, Play, RotateCcw } from "lucide-react";
 import { useSiteContent } from "../site-content";
+import { journalPostHref } from "../../lib/content/routes";
 import { qrngJournalSlug, type QrngRun } from "../../lib/qrng";
 import { type QuantumPreviewPhase, formatRunDate, toQubitBits, Ext } from "./shared";
 import { QuantumCircuitDiagram } from "./circuit-diagram";
@@ -561,7 +562,7 @@ export function QuantumRngRun({ runs }: { runs: QrngRun[] }) {
       </section>
 
       <footer className="qrng-footer">
-        <a className="qrng-footer-card" href={`#journal/${qrngJournalSlug}`}>
+        <a className="qrng-footer-card" href={journalPostHref(qrngJournalSlug)}>
           <span className="qrng-label">journal · the full story</span>
           <strong>{qrngJournalEntry?.title ?? "Read the write-up"}</strong>
           {qrngJournalEntry && <p>{qrngJournalEntry.summary}</p>}
