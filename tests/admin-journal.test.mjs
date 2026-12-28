@@ -79,10 +79,11 @@ test("rejects bodies that aren't JSON or are too large", async () => {
   assert.equal(broken.status, 400);
   await broken.text();
 
-  const huge = await request("POST", "/api/admin/journal", {
-    body: { ...draft, bodyMarkdown: "x".repeat(1_100_000) },
-    headers: asOwner(),
-  });
+  const huge = await worker.postDeclaringSize(
+    "/api/admin/journal",
+    1_000_001,
+    asOwner({ "content-type": "application/json" }),
+  );
   assert.equal(huge.status, 413);
   await huge.text();
 });

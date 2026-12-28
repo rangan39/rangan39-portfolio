@@ -102,9 +102,14 @@ test("the file's bytes decide its type: SVG, HTML and liars are refused", async 
   const empty = await json(upload(Buffer.alloc(0)));
   assert.equal(empty.status, 400);
 
-  const huge = Buffer.alloc(5 * 1024 * 1024 + 1);
-  pngBytes.copy(huge);
-  const tooBig = await json(upload(huge));
+  const tooBig = await json(
+    worker.postDeclaringSize("/api/admin/media", 5 * 1024 * 1024 + 1, {
+      ...owner,
+      origin,
+      "content-type": "image/png",
+      "x-file-name": "huge.png",
+    }),
+  );
   assert.equal(tooBig.status, 413);
 
   const list = await json(worker.fetch("/api/admin/media", { headers: owner }));

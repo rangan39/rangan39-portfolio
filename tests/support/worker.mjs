@@ -121,6 +121,23 @@ export async function startWorker({ stateDir, vars = {}, outbound } = {}) {
       }),
     /** Any request, e.g. fetch("/api/x", { method: "POST", headers, body }). */
     fetch: (path, init) => mf.dispatchFetch(`http://localhost${path}`, init),
+    /**
+     * POSTs a body that declares `declaredBytes` but is never finished, for
+     * checking that a route refuses it by Content-Length alone. Really sending
+     * it is a race: the Worker answers without reading the body, so the
+     * connection can close mid-send and fail the request with EPIPE.
+     */
+    postDeclaringSize: (path, declaredBytes, headers = {}) =>
+      mf.dispatchFetch(`http://localhost${path}`, {
+        method: "POST",
+        headers: { ...headers, "content-length": String(declaredBytes) },
+        body: new ReadableStream({
+          start: (controller) => controller.enqueue(new Uint8Array(1)),
+        }),
+        duplex: "half",
+        // A route that waits for the rest of the body would hang forever.
+        signal: AbortSignal.timeout(10_000),
+      }),
     dispose: () => mf.dispose(),
   };
 }
