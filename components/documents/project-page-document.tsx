@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { ProsePage } from "../../lib/content/types";
@@ -43,54 +42,4 @@ export function ProjectPageView({ eyebrow, page }: { eyebrow: string; page: Pros
       </div>
     </>
   );
-}
-
-type LoadState =
-  | { pageId: string; status: "loading" }
-  | { pageId: string; status: "loaded"; page: ProsePage }
-  | { pageId: string; status: "error" };
-
-/** Loads a published project page by id and shows it. */
-export function ProjectPageDocument({ pageId, eyebrow }: { pageId: string; eyebrow: string }) {
-  const [state, setState] = useState<LoadState>({ pageId, status: "loading" });
-  const current: LoadState = state.pageId === pageId ? state : { pageId, status: "loading" };
-
-  useEffect(() => {
-    let active = true;
-    fetch(`/api/pages/${encodeURIComponent(pageId)}`)
-      .then((response) => {
-        if (!response.ok) throw new Error(`Page request failed: ${response.status}`);
-        return response.json() as Promise<ProsePage>;
-      })
-      .then((page) => {
-        if (active) setState({ pageId, status: "loaded", page });
-      })
-      .catch((error: unknown) => {
-        console.error(`Unable to load page "${pageId}".`, error);
-        if (active) setState({ pageId, status: "error" });
-      });
-    return () => {
-      active = false;
-    };
-  }, [pageId]);
-
-  if (current.status === "loading") {
-    return (
-      <>
-        <p className="document-eyebrow">{eyebrow}</p>
-        <p className="document-lede">Loading…</p>
-      </>
-    );
-  }
-  if (current.status === "error") {
-    return (
-      <>
-        <p className="document-eyebrow">{eyebrow}</p>
-        <p role="alert" className="document-lede">
-          Could not load this page. Reload to try again.
-        </p>
-      </>
-    );
-  }
-  return <ProjectPageView eyebrow={eyebrow} page={current.page} />;
 }

@@ -430,9 +430,9 @@ export default function BlochSphere({
           {phase === "idle"
             ? "Every qubit starts pointing up: a definite 0"
             : phase === "hadamard"
-              ? "The H gate tips each arrow onto its side"
+              ? "The Hadamard gate tips each arrow onto its side"
               : phase === "superposition"
-                ? "On its side: an equal chance of 0 or 1"
+                ? "On its side: ideally an equal chance of 0 or 1"
                 : "Measured: each arrow snapped up (0) or down (1)"}
         </span>
         <span className="qrng-bloch-credit">

@@ -30,7 +30,7 @@ export async function PUT(request: Request, { params }: Context) {
   const checked = validatePage(write.body, { project: current.isProjectPage });
   if (!checked.ok) return invalid(checked.errors);
 
-  if (!(await updatePage(env.DB, id, checked.value))) {
+  if (!(await updatePage(env.DB, id, checked.value, write.admin.email))) {
     return problem(404, `There is no page called "${id}".`);
   }
   console.info(`Admin ${write.admin.email} saved page "${id}".`);

@@ -35,5 +35,5 @@ test("seed SQL escapes quotes and never overwrites existing rows", () => {
       `seed statement can overwrite or duplicate rows: ${statement.slice(0, 80)}`,
     );
   }
-  assert.match(sql, /They''re used to make passwords/, "single quotes must be doubled");
+  assert.match(sql, /there''s no way to recap everything/, "single quotes must be doubled");
 });

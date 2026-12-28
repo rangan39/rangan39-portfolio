@@ -16,7 +16,7 @@ export type EntryTarget =
   | { kind: "page"; pageId: string };
 
 export type ExplorerEntry = {
-  /** Also the URL hash that opens the entry, e.g. `#about`. */
+  /** Also the path that opens the entry, e.g. `/about`. */
   id: string;
   name: string;
   path: string;

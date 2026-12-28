@@ -16,7 +16,7 @@ export async function PUT(request: Request, { params }: Context) {
   const checked = validateFolder({ ...body, id });
   if (!checked.ok) return invalid(checked.errors);
 
-  if (!(await updateFolder(env.DB, id, checked.value))) {
+  if (!(await updateFolder(env.DB, id, checked.value, write.admin.email))) {
     return problem(404, `There is no folder called "${id}".`);
   }
   console.info(`Admin ${write.admin.email} saved folder "${id}" (${checked.value.status}).`);
@@ -29,7 +29,7 @@ export async function DELETE(request: Request, { params }: Context) {
   if (write instanceof Response) return write;
 
   const { id } = await params;
-  const outcome = await deleteFolder(env.DB, id);
+  const outcome = await deleteFolder(env.DB, id, write.admin.email);
   if (outcome === "not-found") return problem(404, `There is no folder called "${id}".`);
   if (outcome === "published") return problem(409, `"${id}" is published. Unpublish it before deleting it.`);
   if (outcome === "not-empty") return problem(409, `"${id}" still has entries. Move or delete them first.`);

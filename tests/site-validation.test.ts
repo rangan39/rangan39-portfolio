@@ -61,7 +61,7 @@ test("built-in views ignore any href they are sent", () => {
 
 test("entry ids, paths, modes and folders are constrained", () => {
   const cases = {
-    id: ["", "Upper", "1leading", "has space", "x".repeat(65)],
+    id: ["", "Upper", "1leading", "has space", "x".repeat(65), "admin", "api", "media", "assets"],
     path: ["projects/x", "/etc/passwd", ""],
     mode: ["", "rw-r--r--x1", "<b>"],
     folderId: ["Projects", "../x"],
@@ -83,6 +83,8 @@ test("folders need a slug id and a name ending in a slash", () => {
   const bad = validateFolder({ id: "Notes", name: "notes", status: "x" });
   assert.equal(bad.ok, false);
   if (!bad.ok) assert.deepEqual(Object.keys(bad.errors).sort(), ["id", "name", "status"]);
+  const reserved = validateFolder({ id: "admin", name: "admin/", status: "draft" });
+  assert.equal(reserved.ok, false, "a folder at /admin could never be opened");
 });
 
 test("pages need a single-paragraph lede and a body", () => {

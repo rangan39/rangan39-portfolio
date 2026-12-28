@@ -139,14 +139,6 @@ export const folders: SeedFolder[] = [
 /** Bodies are read from `journal/<slug>.md`. */
 export const journalPosts: SeedPost[] = [
   {
-    slug: "quantum-rng-on-real-hardware",
-    title: "Measuring Randomness on a Quantum Computer",
-    date: "2026-12-14",
-    summary:
-      "Building a random number generator from qubits, running it on three of IBM's quantum computers, and finding where each machine falls short of a fair coin.",
-    status: "published",
-  },
-  {
     slug: "neurips-2026-what-counts-as-progress",
     title: "NeurIPS 2026 Retrospective: What Counts as Progress?",
     date: "2026-12-13",

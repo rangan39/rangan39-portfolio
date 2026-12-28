@@ -35,6 +35,7 @@ async function call(method, path, body) {
 }
 
 const home = async () => (await worker.get("/")).text();
+const aboutPage = async () => (await worker.get("/about")).text();
 
 /** Entry names in the order the public page lists them. */
 function publicOrder(html, names) {
@@ -78,7 +79,7 @@ test("writes from another site are refused even when signed in", async () => {
   });
   assert.equal(response.status, 403);
   await response.text();
-  assert.doesNotMatch(await home(), /Hacked\./);
+  assert.doesNotMatch(await aboutPage(), /Hacked\./);
 });
 
 test("saving about.txt changes what visitors see", async () => {
@@ -88,7 +89,7 @@ test("saving about.txt changes what visitors see", async () => {
   });
   assert.equal(saved.status, 200);
 
-  const html = await home();
+  const html = await aboutPage();
   assert.match(html, /A rewritten opening line/);
   assert.match(html, /Second new paragraph\./);
   assert.doesNotMatch(html, /agentic systems/, "the old about text is gone");
@@ -257,9 +258,13 @@ test("a built-in view can be unpublished to hide it, but never turned into a lin
   assert.equal(hidden.body.entry.kind, "view");
   assert.equal(hidden.body.entry.href, null);
   assert.doesNotMatch(await home(), /about\.txt/);
+  const hiddenPath = await worker.get("/about");
+  assert.equal(hiddenPath.status, 404, "a draft entry's path is a 404");
+  await hiddenPath.text();
 
   await call("PUT", "/api/admin/listing/entries/about", { ...about, status: "published" });
   assert.match(await home(), /about\.txt/);
+  assert.equal((await worker.get("/about")).status, 200);
 });
 
 test("hiding email.txt or the journal stops their content being sent", async () => {

@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     return invalid({ ...(checked.ok ? {} : checked.errors), ...(titleError ? { title: titleError } : {}) });
   }
 
-  const created = await createPageEntry(env.DB, checked.value, title);
+  const created = await createPageEntry(env.DB, checked.value, title, write.admin.email);
   if (created === "exists") return invalid({ id: `"${checked.value.id}" is already taken. Pick another id.` });
   if (created === "no-folder") return invalid({ folderId: "That folder doesn't exist." });
 

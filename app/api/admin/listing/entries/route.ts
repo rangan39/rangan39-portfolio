@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   const checked = validateEntry(write.body, { isLink: true });
   if (!checked.ok) return invalid(checked.errors);
 
-  const created = await createLinkEntry(env.DB, checked.value);
+  const created = await createLinkEntry(env.DB, checked.value, write.admin.email);
   if (created === "exists") return invalid({ id: `"${checked.value.id}" is already taken. Pick another id.` });
   if (created === "no-folder") return invalid({ folderId: "That folder doesn't exist." });
 

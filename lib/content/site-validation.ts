@@ -138,7 +138,10 @@ export type EntryInput = {
   href: string | null;
 };
 
-// Entry ids double as URL hashes (#about), so keep them plain.
+// Entry ids double as URL paths (/about), so keep them plain.
+// Entries and folders open at /<id>; these top-level paths already belong to
+// the app, so an entry or folder with one of these ids could never be opened.
+export const reservedIds: ReadonlySet<string> = new Set(["admin", "api", "media", "assets"]);
 const entryIdPattern = /^[a-z][A-Za-z0-9-]{0,63}$/;
 const modePattern = /^[-dlrwx]{1,10}$/;
 
@@ -172,6 +175,8 @@ export function validateEntry(
   const errors: Errors<EntryField> = {};
   if (!entryIdPattern.test(value.id))
     errors.id = "Start with a lowercase letter; then letters, digits or hyphens (64 at most).";
+  else if (reservedIds.has(value.id))
+    errors.id = `"${value.id}" is already a site address (/${value.id}); pick another id.`;
   if (!value.name) errors.name = "Add the name shown in the listing.";
   else if (value.name.length > siteLimits.entryName)
     errors.name = `Keep the name to ${siteLimits.entryName} characters or fewer.`;
@@ -206,6 +211,8 @@ export function validateFolder(input: unknown): Checked<FolderInput, FolderField
   const errors: Errors<FolderField> = {};
   if (!/^[a-z][a-z0-9-]{0,63}$/.test(value.id))
     errors.id = "Use lowercase letters, digits and hyphens, starting with a letter.";
+  else if (reservedIds.has(value.id))
+    errors.id = `"${value.id}" is already a site address (/${value.id}); pick another id.`;
   if (!value.name.endsWith("/") || value.name.length < 2 || value.name.length > siteLimits.entryName)
     errors.name = "Folder names end with a slash, like projects/.";
   if (meta.length > siteLimits.meta) errors.meta = `Keep this to ${siteLimits.meta} characters or fewer.`;
